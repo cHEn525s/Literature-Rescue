@@ -1,0 +1,39 @@
+# DAG 跨桶流转与终态硬拦截规范
+
+## 拓扑顺序（严格单向，全程仅切 1 次网）
+
+```text
+[阶段 A · 代理态]  Stage 0(清洗/补DOI/嗅探) ─▶ A1(OA/MDPI) ─▶ A2(<=2022灰源) ─▶ A3(纯无DOI)
+                                                  │                │
+                           (阶段 A 失败项按 DOI/年份攒进阶段 B，绝不中途切网)
+                                                  ▼                ▼
+[阶段 B · 校园态]                             B1(Elsevier API) ─▶ B2(校园网直连) ─▶ B3(CARSI) ─▶ B4(WebVPN)
+```
+
+## 失败类型分流与终态拦截表
+
+| 来源桶 | `fail_stage`（失败阶段） | 动作 | 目标桶 / 终态 |
+|---|---|---|---|
+| `Stage0` | 补回已核验 DOI | 流转 | 按 OA / 年份 / 前缀归入 `A1` / `A2` / `B1` / `B2` |
+| `Stage0` | 仍无 DOI | 流转 | `A3` |
+| `A1` | `oa_link_dead_or_no_pdf` / `pmc_antibot_pow_gate` / `not_pdf` | 流转 | `year <= 2022` → `A2`；`10.1016/` → `B1`；其余 → `B2` |
+| `A2` | `scihub_miss` / `turnstile_or_not_found` / `grey_miss` | 流转 | `10.1016/` → `B1`；其余有 DOI → `B2`（不做低收益二次灰源复捞） |
+| `A3` | `no_online_pdf_found` / `no_pdf_html_only` / `no_doi_pmid_no_online_pdf` | **终止** | `TERMINAL_NO_ONLINE_PDF`（交人工馆际互借） |
+| `B1` | `institution_no_subscription`（API `NOT_ENTITLED`） | 流转 | `B3`（CARSI ScienceDirect 复核 1 次） |
+| `B1` | `rate_limited` / `timeout` | 原桶重试 | 冷却 60s 原桶重试 1 次 |
+| `B2` | 2 篇探针判「域名不在 EasyConnect 白名单」 | 流转 | CARSI 12 平台 → `B3`；其余 → `B4` |
+| `B2` | 2 篇探针判「校网已识别但无订购」 | **终止** | `TERMINAL_NO_SUB`（绝不浪费 CARSI/WebVPN 额度） |
+| `B2` | `site_403_cloudflare` / `cloudflare_stop_loss_skipped` | 挂起 | `CF_PENDING`（属 CARSI 平台可试 `B3`，否则移交外部验证方案） |
+| `B3` | `institution_no_subscription` | **终止** | `TERMINAL_NO_SUB`（不再流转 B4 WebVPN） |
+| `B3` | `carsi_not_supported` / `carsi_session_error` | 流转 | `B4` |
+| `B4` | `webvpn_rate_limited`（`limited.png`） | 原桶冷却 | 暂停 20 分钟自动探活后原地续跑 |
+| `B4` | `institution_no_subscription` / `pdf_entry_unrecognized` / `doi_not_found_404` | **终止** | 写入最终未取得清单 |
+
+## 7 大标准失败归因分类（交付表统一口径）
+1. `机构无订阅`
+2. `站点 403/Cloudflare 验证未完成`
+3. `无 DOI/PMID 或无在线 PDF 版本`
+4. `长尾出版商暂缓（WebVPN 冷却停损）`
+5. `PDF 下载/查看器失败`
+6. `候选 PDF 不符`
+7. `题录未定位`

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime state, downloaded papers, and private data
+_state/
+_staging/
+output/
+deliveries/
+*.pdf
+*.xlsx
+*.bib
+*.jsonl
+*.tsv
+*cookies*.json
+*cookies*.txt
+presets/*.local.json
+.env
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

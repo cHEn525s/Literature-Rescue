@@ -1,0 +1,20 @@
+{
+  "name": "lit-rescue-kit",
+  "displayName": "Lit Rescue Kit",
+  "description": "Cross-channel academic literature bucketing, dual-state institutional batch retrieval, PyMuPDF quality verification, and multi-folder reconciliation kit for DSH, Codex, and Agent workflows.",
+  "version": "1.0.0",
+  "author": {
+    "name": "cHEn525s",
+    "url": "https://github.com/cHEn525s"
+  },
+  "homepage": "https://github.com/cHEn525s/lit-rescue-kit",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cHEn525s/lit-rescue-kit"
+  },
+  "suggestedPrompts": [
+    "对这批多文件夹文献清单先做 Stage 0 嗅探分桶和无 DOI 反查",
+    "在 EasyConnect 校园网态下按 2 篇探针策略批量执行机构桶抓取",
+    "对已补抓 PDF 做 PyMuPDF 核验、原目录 4 件套分发与双口径对账"
+  ]
+}
