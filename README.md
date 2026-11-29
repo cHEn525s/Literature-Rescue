@@ -44,8 +44,12 @@
 
 ```text
 lit-rescue-kit/
-├── plugin.json                             # 通用 Agent 插件清单
-├── .claude-plugin/plugin.json              # DSH / Claude Code 插件清单
+├── package.json                            # DSH 原生 Cordis 插件包清单（含 dsh.bundle.patch）
+├── index.js                                # DSH 插件入口（自动注册 3 个 Skills 并注入脚本根目录路径）
+├── cordis.patch.yml                        # DSH Cordis 装配补丁
+├── locale/                                 # DSH 插件管理器中/英文显示元数据（zh.json / en.json）
+├── plugin.json                             # AGY / 通用 Agent 插件清单
+├── .claude-plugin/plugin.json              # Claude Code 插件清单
 ├── AGENTS.md                               # Codex / Cursor / DSH 根级协作与低 Token 铁律
 ├── presets/
 │   └── university_biomedical.example.json  # 高校与生物医学出版商配置模板（不含隐私信息）
@@ -94,7 +98,7 @@ Copy-Item presets\university_biomedical.example.json presets\my_school.local.jso
 
 | Agent | 推荐承担的角色 | 接入方式 |
 |---|---|---|
-| **DSH（DeepSeek Harness）** | **阶段 B 主力执行官**（无需代理直连，与校园客户端 VPN 完美兼容） | 在插件管理中加载本仓库目录，或将 `skills/` 下 3 个文件夹复制到 DSH 的 skills 目录 |
+| **DSH（DeepSeek Harness）** | **阶段 B 主力执行官**（无需代理直连，与校园客户端 VPN 完美兼容） | 已原生内置 `package.json` + `index.js` + `cordis.patch.yml`：在 DSH 插件管理界面通过本地目录或 GitHub 地址安装启用，即自动注册全部 3 个 Skills 并注入脚本路径 |
 | **Codex** | **阶段 A / 阶段 B 通用执行官**（仅需系统代理无需 TUN，或使用直连中转） | 直接在本仓库目录启动 Codex（自动读取根级 `AGENTS.md`），并将 `skills/` 放入 `~/.codex/skills/` |
 | **Claude Code** | 全流程规划、执行与核验 | 已内置 `.claude-plugin/plugin.json`，按标准插件加载即可 |
 | **Antigravity（AGY）** | **阶段 0 规划师 + 阶段 C 质检交付官**（需开 TUN，不建议直接挂 TUN 跑校园网下载） | 已内置 `plugin.json`，直接加载插件或软链 `skills/` 目录 |

@@ -1,0 +1,54 @@
+{
+  "name": "lit-rescue-kit",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness (DSH) native plugin bundle for Lit Rescue Kit: registers cross-channel academic literature triage, dual-state batch execution, and PyMuPDF reconciliation skills.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "cHEn525s",
+    "url": "https://github.com/cHEn525s"
+  },
+  "homepage": "https://github.com/cHEn525s/lit-rescue-kit",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cHEn525s/lit-rescue-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cHEn525s/lit-rescue-kit/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "academic-papers",
+    "literature",
+    "pdf",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "plugin.json",
+    ".claude-plugin/plugin.json",
+    "AGENTS.md",
+    "README.md",
+    "LICENSE",
+    "presets/*.example.json",
+    "skills/**",
+    "scripts/**"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

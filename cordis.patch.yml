@@ -1,0 +1,4 @@
+- insert:
+    - id: lit-rescue-kit-skills
+      name: lit-rescue-kit
+      config: {}
