@@ -37,6 +37,7 @@
     "index.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "assets/**",
     "plugin.json",
     ".claude-plugin/plugin.json",
     "AGENTS.md",

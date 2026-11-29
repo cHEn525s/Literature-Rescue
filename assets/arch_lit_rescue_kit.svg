@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="910" viewBox="0 0 1360 910">
+<defs>
+<filter id="sh" x="-4%" y="-4%" width="108%" height="112%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/></filter>
+<marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/></marker>
+<marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/></marker>
+<marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/></marker>
+<marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/></marker>
+<marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"/></marker>
+</defs>
+<rect x="1" y="1" width="1358" height="908" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+<rect x="28" y="22" width="138" height="28" rx="14" fill="#059669"/>
+<text x="97.0" y="40.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">LIT RESCUE KIT</text>
+<text x="180" y="42" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="21" font-weight="700" fill="#0F172A">Lit Rescue Kit 新插件技术路线（混合分桶 · 双态一次切网 · DAG 单向流转 · 离线对账）</text>
+<text x="28" y="68" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="400" fill="#475569">将 scansci-pdf 复用为底层能力库 + 打入 P0 补丁，外挂跨 Agent（DSH / Codex / Claude Code / AGY）低 Token 编排引擎。</text>
+<rect x="28" y="86" width="1304" height="86" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5"/>
+<rect x="42" y="96" width="260" height="24" rx="12" fill="#4F46E5"/>
+<text x="172.0" y="112.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">全局指挥与状态平面（降 85%–95% Token）</text>
+<text x="318" y="113" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12.5" font-weight="700" fill="#312E81">核心铁律：Agent 只做指挥官（规划 / 调脚本 / 读 20 行摘要），Python 脚本静默批跑落盘，严禁 ≥20 篇循环调单篇 MCP</text>
+<rect x="44" y="126" width="392" height="38" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="56" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="14" font-weight="700" fill="#0F172A"></text>
+<text x="56" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="700" fill="#1E1B4B">多 Agent 接力：AGY/Codex（规划+阶段A）⇄ DSH（直连阶段B）</text>
+<rect x="448" y="126" width="466" height="38" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="460" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="14" font-weight="700" fill="#0F172A"></text>
+<text x="460" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="700" fill="#1E1B4B">全局状态账本：triage_master + rescued_registry + attempt_log</text>
+<rect x="926" y="126" width="390" height="38" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="938" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="14" font-weight="700" fill="#0F172A"></text>
+<text x="938" y="150" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="700" fill="#1E1B4B">底层 P0 补丁：认 wengine_vpn_ticket* · 5.5–9s · 4 活镜像</text>
+<rect x="28" y="186" width="1304" height="108" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/>
+<rect x="42" y="196" width="248" height="24" rx="12" fill="#334155"/>
+<text x="166.0" y="212.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">Stage 0 · 混合入池与纯 HTTP 嗅探</text>
+<text x="304" y="213" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="400" fill="#475569">仅查询不下载 · 原目录严格只读</text>
+<rect x="44" y="226" width="276" height="56" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="44" y="226" width="6" height="56" rx="3" fill="#64748B"/>
+<text x="60" y="250" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">1. 多目录混合与去重</text>
+<text x="60" y="271" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">统一赋 uid · 跨文件夹按 DOI 去重</text>
+<line x1="320" y1="254" x2="354" y2="254" stroke="#475569" stroke-width="2.0" marker-end="url(#arr-slate)"/>
+<rect x="356" y="226" width="304" height="56" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="356" y="226" width="6" height="56" rx="3" fill="#6366F1"/>
+<text x="372" y="250" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">2. 卫生清洗与前置补 DOI</text>
+<text x="372" y="271" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">修复截断 Wiley SICI DOI · 无 DOI 提前反查</text>
+<line x1="660" y1="254" x2="694" y2="254" stroke="#475569" stroke-width="2.0" marker-end="url(#arr-slate)"/>
+<rect x="696" y="226" width="304" height="56" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="696" y="226" width="6" height="56" rx="3" fill="#0EA5E9"/>
+<text x="712" y="250" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">3. 纯 HTTP OA 批量嗅探</text>
+<text x="712" y="271" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">S2(500/批) → OpenAlex(50/批) → Unpaywall</text>
+<line x1="1000" y1="254" x2="1034" y2="254" stroke="#475569" stroke-width="2.0" marker-end="url(#arr-slate)"/>
+<rect x="1036" y="226" width="280" height="56" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="1036" y="226" width="6" height="56" rx="3" fill="#059669"/>
+<text x="1052" y="250" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">4. 前缀分桶 + DAG 建队</text>
+<text x="1052" y="271" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">按 OA / 年份 / 出版商写入初始 bucket</text>
+<line x1="520" y1="294" x2="520" y2="320" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+<rect x="28" y="322" width="1304" height="134" rx="12" fill="#EFF6FF" stroke="#60A5FA" stroke-width="1.5"/>
+<rect x="42" y="332" width="344" height="24" rx="12" fill="#2563EB"/>
+<text x="214.0" y="348.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">阶段 A · 代理态批量削峰（开代理 / 关校园 VPN）</text>
+<text x="400" y="349" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#1E40AF">推荐：AGY 或 Codex · 桶内锁死单通道（禁止溢出到机构通道）</text>
+<rect x="44" y="366" width="290" height="76" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="44" y="366" width="6" height="76" rx="3" fill="#2563EB"/>
+<text x="60" y="390" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">Bucket A1 · OA / 预印本 / MDPI</text>
+<text x="60" y="411" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 直链 5–10 并发（&lt;1s/篇）</text>
+<text x="60" y="430" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• MDPI 走 mdpi-res.com 串行 0.4s</text>
+<line x1="334" y1="404" x2="368" y2="404" stroke="#2563EB" stroke-width="2.0" marker-end="url(#arr-blue)"/>
+<rect x="370" y="366" width="304" height="76" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="370" y="366" width="6" height="76" rx="3" fill="#0284C7"/>
+<text x="386" y="390" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">Bucket A2 · &lt;=2022 灰源削峰</text>
+<text x="386" y="411" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 仅限 &lt;=2022（2023+ 严禁入桶）</text>
+<text x="386" y="430" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 仅 4 活镜像 + LibGen（关无效 Tor）</text>
+<line x1="674" y1="404" x2="708" y2="404" stroke="#2563EB" stroke-width="2.0" marker-end="url(#arr-blue)"/>
+<rect x="710" y="366" width="292" height="76" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="710" y="366" width="6" height="76" rx="3" fill="#38BDF8"/>
+<text x="726" y="390" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">Bucket A3 · 纯无 DOI LinkOut</text>
+<text x="726" y="411" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• PubMed LinkOut 归档 + 机构仓储</text>
+<text x="726" y="430" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 仅处理 Stage 0 仍未补出 DOI 项</text>
+<line x1="1002" y1="404" x2="1044" y2="404" stroke="#DC2626" stroke-width="2.0" stroke-dasharray="5,4" marker-end="url(#arr-red)"/>
+<rect x="1046" y="366" width="270" height="76" rx="10" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="1046" y="366" width="6" height="76" rx="3" fill="#DC2626"/>
+<text x="1062" y="390" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#991B1B">终态拦截 · 无在线 PDF</text>
+<text x="1062" y="411" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 仅 HTML / 确认无在线 PDF 立刻终止</text>
+<text x="1062" y="430" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 标记交馆际互借，绝不送入阶段 B</text>
+<rect x="190" y="468" width="980" height="34" rx="17" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
+<text x="680" y="490" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12.5" font-weight="700" fill="#92400E">⚡ 全程唯一一次切网：彻底退出 Clash / TUN，连接校园客户端 VPN（或校园网）· ledger.py 自动汇入 A1/A2 失败项</text>
+<line x1="520" y1="456" x2="520" y2="468" stroke="#D97706" stroke-width="2.0" marker-end="url(#arr-slate)"/>
+<line x1="520" y1="502" x2="520" y2="518" stroke="#059669" stroke-width="2.4" marker-end="url(#arr-teal)"/>
+<rect x="28" y="520" width="1304" height="194" rx="12" fill="#ECFDF5" stroke="#34D399" stroke-width="1.5"/>
+<rect x="42" y="530" width="398" height="24" rx="12" fill="#059669"/>
+<text x="241.0" y="546.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">阶段 B · 校园网态极速收割（彻底关 TUN + 校园 VPN）</text>
+<text x="454" y="547" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#065F46">推荐：直连 DSH 或无 TUN Codex · 应用层域名分流不绕路 · 2 篇探针熔断</text>
+<rect x="44" y="564" width="186" height="134" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="44" y="564" width="6" height="134" rx="3" fill="#10B981"/>
+<text x="60" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">0. 10 秒验权</text>
+<text x="60" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">probe_network.py</text>
+<text x="60" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 非 OA 付费 DOI</text>
+<text x="60" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• view=FULL 测页数</text>
+<text x="60" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 杜绝 HEAD 假阳性</text>
+<line x1="230" y1="631" x2="252" y2="631" stroke="#059669" stroke-width="2.0" marker-end="url(#arr-teal)"/>
+<rect x="254" y="564" width="212" height="134" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="254" y="564" width="6" height="134" rx="3" fill="#059669"/>
+<text x="270" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">B1 · Elsevier API</text>
+<text x="270" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">10.1016/* 极速车道</text>
+<text x="270" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 1–2 秒/篇 零浏览器</text>
+<text x="270" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 直接拉 main.pdf</text>
+<text x="270" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 少数无权转 B3 复核</text>
+<line x1="466" y1="631" x2="488" y2="631" stroke="#059669" stroke-width="2.0" marker-end="url(#arr-teal)"/>
+<rect x="490" y="564" width="250" height="134" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="490" y="564" width="6" height="134" rx="3" fill="#047857"/>
+<text x="506" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">B2 · 校网直连 + 医学快道</text>
+<text x="506" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 先 2 篇探针，通则扫全社</text>
+<text x="506" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 10.1089 → sage.cnpereading</text>
+<text x="506" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• RSNA / ASCO / Wiley / Oxford</text>
+<text x="506" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 不在白名单自动转 B3/B4</text>
+<line x1="740" y1="631" x2="762" y2="631" stroke="#059669" stroke-width="2.0" marker-end="url(#arr-teal)"/>
+<rect x="764" y="564" width="162" height="134" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="764" y="564" width="6" height="134" rx="3" fill="#0D9488"/>
+<text x="780" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">B3 · CARSI 补位</text>
+<text x="780" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">12 大联邦平台</text>
+<text x="780" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 一次登录复用</text>
+<text x="780" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 免校园 IP</text>
+<text x="780" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 不耗 WebVPN</text>
+<line x1="926" y1="631" x2="948" y2="631" stroke="#059669" stroke-width="2.0" marker-end="url(#arr-teal)"/>
+<rect x="950" y="564" width="206" height="134" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="950" y="564" width="6" height="134" rx="3" fill="#D97706"/>
+<text x="966" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">B4 · WebVPN 兜底</text>
+<text x="966" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">webvpn_runner.py</text>
+<text x="966" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 1 线程 5.5–9.0s 节流</text>
+<text x="966" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 每 38 请求休眠 4 min</text>
+<text x="966" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• limited.png 冷却 20m</text>
+<line x1="1156" y1="631" x2="1178" y2="631" stroke="#DC2626" stroke-width="2.0" stroke-dasharray="5,4" marker-end="url(#arr-red)"/>
+<rect x="1180" y="564" width="138" height="134" rx="10" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="1180" y="564" width="6" height="134" rx="3" fill="#DC2626"/>
+<text x="1196" y="588" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#991B1B">终态拦截</text>
+<text x="1196" y="609" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 机构无订阅</text>
+<text x="1196" y="628" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• CF 2/2 熔断</text>
+<text x="1196" y="647" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">• 404 未定位</text>
+<text x="1196" y="666" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11.5" font-weight="400" fill="#334155">绝不重复撞墙</text>
+<line x1="680" y1="714" x2="680" y2="742" stroke="#4F46E5" stroke-width="2.4" marker-end="url(#arr-indigo)"/>
+<rect x="28" y="744" width="1304" height="144" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5"/>
+<rect x="42" y="754" width="386" height="24" rx="12" fill="#4F46E5"/>
+<text x="235.0" y="770.2" text-anchor="middle" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#FFFFFF">阶段 C · 纯本地离线质检、多目录 4 件套回写与双口径对账</text>
+<text x="442" y="771" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="12" font-weight="700" fill="#3730A3">任意网络均可执行 · 严禁修改用户原始目录</text>
+<rect x="44" y="788" width="336" height="86" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="44" y="788" width="6" height="86" rx="3" fill="#6366F1"/>
+<text x="60" y="812" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">1. PyMuPDF 严格质检（verify_pdf.py）</text>
+<text x="60" y="833" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">• ≥10 KB · %PDF- · 页数校验（剔除 1 页试读/整期）</text>
+<text x="60" y="852" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">• 前 3 页 DOI/题名重合核验 · 每篇严格只留 1 份正文</text>
+<line x1="380" y1="831" x2="404" y2="831" stroke="#4F46E5" stroke-width="2.0" marker-end="url(#arr-indigo)"/>
+<rect x="406" y="788" width="480" height="86" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="406" y="788" width="6" height="86" rx="3" fill="#4F46E5"/>
+<text x="422" y="812" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#0F172A">2. 独立新目录 4 件套生成（deliver_reconcile.py）</text>
+<text x="422" y="833" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">① 正文 PDF/（3 位序号命名）  ② 下载情况.xlsx（动态表头无损更新+日志表）</text>
+<text x="422" y="852" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">③ 剩余缺件 .bib（原始块无损过滤）  ④ 下载日志.jsonl（补全序号与文件名）</text>
+<line x1="886" y1="831" x2="910" y2="831" stroke="#4F46E5" stroke-width="2.0" marker-end="url(#arr-indigo)"/>
+<rect x="912" y="788" width="404" height="86" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="912" y="788" width="6" height="86" rx="3" fill="#10B981"/>
+<text x="928" y="812" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="13" font-weight="700" fill="#065F46">3. 四等式自动化双口径对账（100% PASS）</text>
+<text x="928" y="833" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">• 新得+仍缺 == 输入缺件 · PDF 数 == 新得 · .bib 数 == 仍缺</text>
+<text x="928" y="852" text-anchor="start" font-family='"Microsoft YaHei", "PingFang SC", "Segoe UI", "Noto Sans CJK SC", sans-serif' font-size="11" font-weight="400" fill="#334155">• 历史已得+新得+仍缺 == Excel 总数 → 输出 final_reconciliation.csv</text>
+</svg>

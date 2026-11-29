@@ -18,25 +18,25 @@
 
 ---
 
-## 二、核心工作流全景图（全程最多切换 1 次网络）
+## 二、技术路线架构对比（原版 `scansci-pdf` vs 新插件 `lit-rescue-kit`）
 
-```text
-[Stage 0 · 混合清洗与嗅探]（开代理，纯 HTTP 零下载）
-  多目录混合赋唯一 uid ─▶ 跨目录去重 ─▶ 修复截断 SICI DOI ─▶ 无 DOI 提前反查补全 ─▶ OA / 出版商分桶
-                                              │
-[阶段 A · 代理态（开代理，关校园 VPN）]       ▼
-  Bucket A1 (OA直链 / MDPI CDN) ──▶ Bucket A2 (<=2022 灰源削峰) ──▶ Bucket A3 (纯无 DOI LinkOut)
-                │                               │
-                └──── 失败项按年份/DOI 自动攒进阶段 B（绝不中途切网！）────┐
-                                                                           ▼
-             ═════════════【全程唯一一次切网：彻底退出 Clash/TUN，连校园 VPN 或校园网】═════════════
-                                                                           │
-[阶段 B · 校园网态（推荐 DSH / 无 TUN Codex）]                             ▼
-  probe_network.py 10秒验权 ─▶ B1 (Elsevier API 1-2s/篇) ─▶ B2 (2篇探针校园直连) ─▶ B3 (CARSI 补位) ─▶ B4 (WebVPN 精简兜底)
-                                                                           │
-[阶段 C · 纯本地离线（任意网络）]                                          ▼
-  PyMuPDF 复验正文/页数 ─▶ 按原目录 3 位序号分发 4 件套（正文 PDF / 下载情况.xlsx / 剩余.bib / 下载日志.jsonl）─▶ 四等式双口径对账
-```
+### 图 1 · 原版 `scansci-pdf` 默认技术路线（单篇通用设计及大批量 5 大瓶颈）
+
+原版 `scansci-pdf` 面向“给 1 篇或少量 DOI 尽全力下出来”的场景，采用**单篇级两阶段多源竞速 + 车道自动溢出**；直接用于数百~数千篇多目录补抓时，容易触发多源空转、Agent Token 暴涨、代理 TUN 与校园网冲突以及 WebVPN 限流不熔断等瓶颈：
+
+![原版 scansci-pdf 插件默认技术路线](assets/arch_scansci_baseline.png)
+
+> 矢量原图：[assets/arch_scansci_baseline.svg](assets/arch_scansci_baseline.svg)
+
+---
+
+### 图 2 · `Lit Rescue Kit` 新插件技术路线（混合分桶 · 双态一次切网 · DAG 编排）
+
+`Lit Rescue Kit` 将 `scansci-pdf` 作为底层能力库复用并打入 P0 补丁，在其外层构建**「Agent 指挥官 + Python 批跑工人 + 全局状态账本 + DAG 单向流转 + 离线双口径对账」**编排引擎，全流程最多切换 **1 次网络**：
+
+![Lit Rescue Kit 新插件技术路线](assets/arch_lit_rescue_kit.png)
+
+> 矢量原图：[assets/arch_lit_rescue_kit.svg](assets/arch_lit_rescue_kit.svg)
 
 ---
 
@@ -44,6 +44,7 @@
 
 ```text
 lit-rescue-kit/
+├── assets/                                 # 技术路线架构对比图（PNG 高清图 + SVG 矢量原图）
 ├── package.json                            # DSH 原生 Cordis 插件包清单（含 dsh.bundle.patch）
 ├── index.js                                # DSH 插件入口（自动注册 3 个 Skills 并注入脚本根目录路径）
 ├── cordis.patch.yml                        # DSH Cordis 装配补丁
