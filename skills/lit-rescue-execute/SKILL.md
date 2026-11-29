@@ -13,7 +13,8 @@ description: >
 **核心原则**：全程最多切 1 次网；**Agent 只做指挥官（调本地脚本 + 读摘要），严禁循环调单篇 MCP 工具**；桶内锁死单通道，不盲目跨源竞速。
 
 ## 执行前检查（10 秒）
-1. 核对当前网络态与目标桶匹配：运行 `python scripts/probe_network.py --elsevier-doi 10.1016/j.jss.2026.05.002`。
+1. **选对 Python 3.11+ 解释器**：Windows 优先使用 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`（macOS/Linux 用 `~/.scansci-pdf/venv/bin/python`），避开可能指向 Microsoft Store 占位的裸 `python`。可用 `setup_kit.py --check` 一键验活。
+2. 核对当前网络态与目标桶匹配：使用上述 Python 运行 `scripts/probe_network.py --elsevier-doi 10.1016/j.jss.2026.05.002`。
    - **重要**：不要轻信 `scansci-pdf elsevier-check`（其默认 2020 Lancet 样本 + `HEAD` 会产生假阳性）；必须用 `probe_network.py` 实测非 OA 付费论文的 `view=FULL` 正文页数！
 2. 首次使用 `scansci-pdf` 前建议运行一次 `python scripts/patch_scansci_p0.py --apply`：
    - 清理失效 Sci-Hub 镜像与多余 Tor；

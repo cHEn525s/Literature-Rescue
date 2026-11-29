@@ -1,15 +1,21 @@
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const packageRoot = dirname(fileURLToPath(import.meta.url))
 const scriptsDir = resolve(packageRoot, 'scripts')
 const presetsDir = resolve(packageRoot, 'presets')
+const venvPy = process.platform === 'win32'
+  ? join(homedir(), '.scansci-pdf', 'venv', 'Scripts', 'python.exe')
+  : join(homedir(), '.scansci-pdf', 'venv', 'bin', 'python')
+const pyHint = existsSync(venvPy) ? venvPy : 'python3 (需 Python 3.11+，建议先运行 scripts/setup_kit.py)'
 
 const RUNTIME_NOTE =
   `> **Lit Rescue Kit 安装根目录**：\`${packageRoot}\`\n` +
   `> - 可复用脚本目录：\`${scriptsDir}\`\n` +
-  `> - 本地学校私有预设目录：\`${presetsDir}\`（优先读取 \`my_school.local.json\`，不提交 Git）\n\n`
+  `> - 本地学校私有预设目录：\`${presetsDir}\`（优先读取 \`my_school.local.json\`，不提交 Git）\n` +
+  `> - 推荐 Python 3.11+ 解释器：\`${pyHint}\`（避开 Windows Store 占位 \`python\`）\n\n`
 
 const DEFAULT_SKILLS = [
   { name: 'lit-rescue-triage', file: './skills/lit-rescue-triage/SKILL.md' },

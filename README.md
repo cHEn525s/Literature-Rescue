@@ -64,24 +64,45 @@ lit-rescue-kit/
     ├── verify_pdf.py                       # PyMuPDF 严格正文质检（踢出 1 页试读/错配/整期）
     ├── probe_network.py                    # 10 秒网络出口、客户端 VPN 与 Elsevier 真实验权诊断
     ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和节流执行器（含 2 篇探针与自动冷却）
-    ├── deliver_reconcile.py                # 多目录 4 件套回写 + 四项硬校验自动化对账
-    └── patch_scansci_p0.py                 # 一键修复底层 scansci-pdf 已知 P0 问题（支持一键回滚）
+    ├── deliver_reconcile.py                # 多目录 4 件套回写 + 独立 --verify-only 四等式对账
+    ├── patch_scansci_p0.py                 # 一键修复底层 scansci-pdf 已知 P0 问题（支持一键回滚）
+    └── setup_kit.py                        # 一键跨 Agent 自动安装与 Python 3.11+ 环境自检脚本
 ```
 
 ---
 
-## 四、从零安装与配置（同门 3 分钟上手）
+## 四、安装与配置（推荐：一句话交给 Agent 全自动完成）
 
-### 1. 安装基础 Python 依赖与底层引擎
-需要 Python 3.11+，先安装底层 [`scansci-pdf`](https://github.com/Rimagination/scansci-pdf) 及本套件依赖：
+### 方式 A：一句话交给你的 Agent 自动配置（最省事，推荐同门直接使用）
+
+打开 **Codex / DSH / Claude Code / AGY**，直接复制发送下面这句话即可：
+
+```text
+帮我安装并配置这个文献补抓插件：https://github.com/cHEn525s/lit-rescue-kit
+请克隆到本地后，优先使用本机已有的 Python 3.11+ 环境（Windows 优先检查 %USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe，不要用 Windows Store 占位 python）运行 scripts/setup_kit.py --install --install-deps --apply-p0，自动完成依赖校验、三端 Skills/插件注册、P0 补丁应用，并初始化 presets/my_school.local.json 模板。
+```
+
+> **给 Agent 的自动执行指引**：克隆仓库后，先优先探测 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`（macOS/Linux 为 `~/.scansci-pdf/venv/bin/python`）或其他 Python 3.11+，直接运行：
+> ```powershell
+> & "$env:USERPROFILE\.scansci-pdf\venv\Scripts\python.exe" scripts/setup_kit.py --install --install-deps --apply-p0
+> ```
+> 该命令会自动完成：① 校验 Python 3.11+ 与 `scansci-pdf / pymupdf / openpyxl / requests` 依赖；② 将 3 个 Skills 或原生插件自动注册到本机已安装的 Codex / DSH / Claude Code / AGY，并写入精确的 Python 解释器与脚本根目录路径；③ 应用 `scansci-pdf` P0 补丁（自动保留 `.lit_rescue_bak` 备份）；④ 如不存在则初始化 `presets/my_school.local.json`。安装后提示用户填入本地学校信息（若装了 DSH 提示重启一次 DSH 生效）。
+
+---
+
+### 方式 B：手动 3 分钟配置
+
+### 1. 选对 Python 3.11+ 环境并克隆仓库
+Windows 下若已安装 `scansci-pdf` 插件，**直接复用其内置虚拟环境 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`**（已自带 Python 3.11+ 及全部依赖，避免裸 `python` 命中 Microsoft Store 占位空壳）：
 ```powershell
-pip install -U scansci-pdf pymupdf openpyxl requests
-# 如需浏览器登录 CARSI / WebVPN（二选一，推荐 patchright）：
-pip install -U "scansci-pdf[patchright]"
-
-# 克隆本仓库
 git clone https://github.com/cHEn525s/lit-rescue-kit.git
 cd lit-rescue-kit
+
+# 一键自检当前环境与 Agent 目录（只读不改）
+& "$env:USERPROFILE\.scansci-pdf\venv\Scripts\python.exe" scripts/setup_kit.py --check
+
+# 或若尚未安装 scansci-pdf，请先在 Python 3.11+ 环境执行：
+# pip install -U scansci-pdf pymupdf openpyxl requests "scansci-pdf[patchright]"
 ```
 
 ### 2. 配置你自己的高校私有预设（不会提交到 Git！）
@@ -165,6 +186,9 @@ python scripts/verify_pdf.py <工作目录>/_staging
 
 # 按原目录清单一次性生成各组 4 件套并执行四等式硬校验（原目录严格只读不修改！）
 python scripts/deliver_reconcile.py --manifest manifest.json --state-dir <工作目录>/_state --out-root <新交付根目录>
+
+# 也可随时独立复盘已交付成品（不修改文件，逐一复验实盘 PDF、Excel 历史行、.bib 顺序与四等式）
+python scripts/deliver_reconcile.py --verify-only --manifest manifest.json --state-dir <工作目录>/_state --out-root <新交付根目录>
 ```
 每组自动生成 **4 项标准成果** 并通过 **4 项硬性校验**：
 1. `正文 PDF/`：仅存本轮新补抓通过 PyMuPDF 核验的正文，按原表 3 位序号命名 `{001}-{DOI}.pdf`；

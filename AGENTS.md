@@ -21,7 +21,12 @@
 - **严禁直接修改用户原始交付目录**：原始目录仅作只读对照，产出统一写入独立工作目录。
 - **PDF 入账硬标准**：每篇必须通过 `≥10 KB`、`%PDF-` 魔数、PyMuPDF 页数 > 0 及首页 DOI/题名核验；剔除 1 页试读/错误页/整期/SI 与同篇多源副本，每篇只留 1 份正文。
 
-## 5. 技能索引
+## 5. 运行环境与 Python 3.11+ 解释器约定（避开 Windows Store 占位）
+- Windows 下切勿盲目调用裸 `python`（常指向 Microsoft Store 空壳占位）或旧版 `py -3.9`。
+- **首选解释器**：优先复用 `scansci-pdf` 内置虚拟环境 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`（macOS/Linux 为 `~/.scansci-pdf/venv/bin/python`，通常已预装 Python 3.11+、`scansci_pdf`、`pymupdf`、`openpyxl`、`requests`）。
+- 首次接入或排查环境缺失时，统一运行 `scripts/setup_kit.py --check`（或 `--install-deps`）自动定位并校验依赖。
+
+## 6. 技能索引
 - Stage 0 嗅探分桶与 DAG 路由：`skills/lit-rescue-triage/SKILL.md`
 - Stage A/B 分桶批量执行与网络诊断：`skills/lit-rescue-execute/SKILL.md`
 - Stage C 质检、多目录回写与双口径对账：`skills/lit-rescue-deliver/SKILL.md`

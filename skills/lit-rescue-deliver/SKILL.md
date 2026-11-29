@@ -35,7 +35,7 @@ description: >
    - 从 `_state/attempt_log.jsonl` 按本组拆出，补全原表 `序号` 与最终归档文件名，按时间顺序输出 UTF-8 JSONL。
 
 ## 3. 四项硬性双口径对账（100% 必须 PASS）
-运行 `scripts/deliver_reconcile.py --verify-only` 独立复盘实盘文件，逐组校验：
+使用本机 Python 3.11+（Windows 优先 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`）运行 `scripts/deliver_reconcile.py --verify-only --manifest ... --state-dir ... --out-root ...` 独立复盘实盘文件，逐组校验：
 1. `本轮新取得 + 当前未取得 == 上轮输入缺件 BibTeX 条目数`；
 2. `正文 PDF/ 实盘文件数 == 本轮新取得`，且 Excel 每条新增相对路径均存在并通过 PyMuPDF 复验；
 3. `剩余缺件 .bib 实盘条目数 == 当前未取得`（且相对顺序一致、与已救回零重叠）；

@@ -202,31 +202,117 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
         "bib_file": bib_name, "log_rows": len(grp_logs), "status": "PASS" if ok_eq else "FAIL",
     }
 
+def verify_delivered_group(entry: dict[str, Any], input_missing: int, out_root: Path) -> dict[str, Any]:
+    """Independently audit delivered 4-piece bundle on disk without modifying files."""
+    grp = entry["group"]
+    out_dir = out_root / entry.get("delivery_name", f"交付{grp}-rescue")
+    pdf_dir = out_dir / "正文 PDF"
+    errs: list[str] = []
+
+    wb0 = openpyxl.load_workbook(entry["source_xlsx"], data_only=False)
+    wb1 = openpyxl.load_workbook(out_dir / "下载情况.xlsx", data_only=False)
+    for s in wb0.sheetnames:
+        if s not in wb1.sheetnames:
+            errs.append(f"missing_sheet:{s}")
+    ws0, ws1 = wb0.worksheets[0], wb1.worksheets[0]
+    h0, _, c0 = detect_schema(ws0)
+    h1, _, c1 = detect_schema(ws1)
+    pdf_col = c1.get("pdf_path") or c1.get("pdf_or_reason")
+
+    hist_ok, new_ok, still_miss, total_rows = 0, 0, 0, 0
+    seen_rels: set[str] = set()
+    for r in range(h1 + 1, ws1.max_row + 1):
+        seq1 = ws1.cell(r, c1["seq"]).value
+        st1 = str(ws1.cell(r, c1["status"]).value or "").strip()
+        if seq1 is None and not st1:
+            continue
+        total_rows += 1
+        st0 = str(ws0.cell(r, c0["status"]).value or "").strip()
+        if st0 == "已取得":
+            hist_ok += 1
+            if st1 != "已取得" or ws0.cell(r, pdf_col).value != ws1.cell(r, pdf_col).value:
+                errs.append(f"historical_row_modified:{r}")
+        elif st1 == "已取得":
+            new_ok += 1
+            rel = str(ws1.cell(r, pdf_col).value or "").strip()
+            seen_rels.add(rel)
+            fp = out_dir / rel.replace("/", os.sep)
+            ok, _, _, _, rej = verify_pdf(fp)
+            if not rel.startswith("正文 PDF/") or not ok:
+                errs.append(f"row_{r}_bad_pdf:{rel}({rej})")
+        else:
+            still_miss += 1
+
+    disk_pdfs = sorted(pdf_dir.glob("*.pdf")) if pdf_dir.is_dir() else []
+    if len(disk_pdfs) != new_ok or len(seen_rels) != new_ok:
+        errs.append(f"pdf_count_mismatch(disk={len(disk_pdfs)},excel={new_ok},uniq={len(seen_rels)})")
+
+    bibs = sorted(out_dir.glob("*.bib"))
+    bib_name = bibs[0].name if len(bibs) == 1 else ""
+    if len(bibs) != 1:
+        errs.append(f"expected_1_bib_got_{len(bibs)}")
+    else:
+        _, orig_blks = split_bib_blocks(Path(entry["source_bib"]).read_text(encoding="utf-8-sig"))
+        _, rem_blks = split_bib_blocks(bibs[0].read_text(encoding="utf-8-sig"))
+        if len(rem_blks) != still_miss:
+            errs.append(f"bib_count_mismatch({len(rem_blks)}!={still_miss})")
+        it = iter([k for k, _ in orig_blks])
+        if not all(k in it for k, _ in rem_blks):
+            errs.append("bib_order_mismatch")
+
+    log_path = out_dir / "下载日志.jsonl"
+    logs = [json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()] if log_path.is_file() else []
+    tss = [x.get("ts", "") for x in logs]
+    if tss != sorted(tss):
+        errs.append("log_not_sorted")
+    if new_ok + still_miss != input_missing:
+        errs.append(f"eq1_fail:{new_ok}+{still_miss}!={input_missing}")
+    if hist_ok + new_ok + still_miss != total_rows:
+        errs.append(f"eq4_fail:{hist_ok}+{new_ok}+{still_miss}!={total_rows}")
+
+    return {
+        "group": grp, "excel_total": total_rows, "hist_acquired": hist_ok,
+        "input_missing": input_missing, "new_acquired": new_ok,
+        "cum_acquired": hist_ok + new_ok, "remaining_missing": still_miss,
+        "completion_rate": f"{(hist_ok + new_ok) / max(1, total_rows) * 100:.2f}%",
+        "bib_file": bib_name, "log_rows": len(logs),
+        "status": "PASS" if not errs else "FAIL", "errors": "; ".join(errs),
+    }
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Multi-folder 4-deliverable generator & dual reconciler.")
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--state-dir", required=True)
     ap.add_argument("--out-root", required=True)
+    ap.add_argument("--verify-only", action="store_true", help="Independently audit delivered outputs on disk without writing deliverables")
     args = ap.parse_args()
     sd, out_root = Path(args.state_dir), Path(args.out_root)
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8-sig"))
     tm = json.loads((sd / "triage_master.json").read_text(encoding="utf-8"))
-    rr = {r["uid"]: r for r in (json.loads(l) for l in (sd / "rescued_registry.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())}
-    al_by_uid: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for l in (sd / "attempt_log.jsonl").read_text(encoding="utf-8").splitlines():
-        if l.strip():
-            a = json.loads(l)
-            al_by_uid[a["uid"]].append(a)
     tm_by_grp: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for x in tm:
         tm_by_grp[x["group"]].append(x)
-    rows = [deliver_group(e, tm_by_grp[e["group"]], rr, al_by_uid, out_root) for e in manifest]
+
+    if args.verify_only:
+        rows = [verify_delivered_group(e, len(tm_by_grp[e["group"]]), out_root) for e in manifest]
+    else:
+        rr = {r["uid"]: r for r in (json.loads(l) for l in (sd / "rescued_registry.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())}
+        al_by_uid: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for l in (sd / "attempt_log.jsonl").read_text(encoding="utf-8").splitlines():
+            if l.strip():
+                a = json.loads(l)
+                al_by_uid[a["uid"]].append(a)
+        rows = [deliver_group(e, tm_by_grp[e["group"]], rr, al_by_uid, out_root) for e in manifest]
+
     csv_path = out_root / "final_reconciliation.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(json.dumps({"groups": len(rows), "all_pass": all(r["status"] == "PASS" for r in rows), "csv": str(csv_path)}, ensure_ascii=False, indent=2))
+    all_pass = all(r["status"] == "PASS" for r in rows)
+    print(json.dumps({"mode": "verify_only" if args.verify_only else "deliver", "groups": len(rows), "all_pass": all_pass, "csv": str(csv_path), "rows": rows}, ensure_ascii=False, indent=2))
+    if not all_pass:
+        raise SystemExit(1)
 
 if __name__ == "__main__":
     main()
