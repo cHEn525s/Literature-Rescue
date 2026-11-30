@@ -189,8 +189,17 @@ def fetch_paper_via_page(
     if hasattr(page, "on"):
         page.on("download", cap.on_download)
     try:
-        page.goto(convert_url(target), wait_until="domcontentloaded", timeout=45000)
+        try:
+            page.goto(convert_url(target), wait_until="domcontentloaded", timeout=45000)
+        except Exception as _nav_exc:
+            _m = str(_nav_exc).lower()
+            if "interrupted by another navigation" not in _m and "net::err_aborted" not in _m:
+                raise
         time.sleep(1.5)
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=15000)
+        except Exception:
+            pass
         for _ in range(3):
             hit = cap.consume_verified(staging_pub_dir, rec)
             if hit:
@@ -279,6 +288,10 @@ def load_queue(args: argparse.Namespace, led: Ledger | None) -> list[dict[str, A
     if args.publisher:
         want = args.publisher.strip().lower()
         recs = [r for r in recs if (r.get("publisher") or "Other").strip().lower() == want]
+    excl = getattr(args, "exclude_publisher", "") or ""
+    if excl:
+        bad = {x.strip().lower() for x in excl.split(",") if x.strip()}
+        recs = [r for r in recs if (r.get("publisher") or "Other").strip().lower() not in bad]
     return recs
 
 
@@ -407,8 +420,17 @@ def run_interactive(args: argparse.Namespace) -> dict[str, Any]:
                 time.sleep(breather_sec)
             else:
                 time.sleep(random.uniform(dmin, dmax))
+    except Exception as exc:
+        if "has been closed" in str(exc).lower():
+            print("\n[BROWSER CLOSED] 浏览器窗口被关闭或崩溃；本轮已完成的篇目结果已写入账本。", flush=True)
+            print("  重新运行同一命令即可继续（未完成的篇目会重新处理）。", flush=True)
+        else:
+            raise
     finally:
-        ctx.close()
+        try:
+            ctx.close()
+        except Exception:
+            pass
     return {"bucket": args.bucket, "mode": args.mode, "today_total": today_total, **stats}
 
 
@@ -420,6 +442,7 @@ def main() -> None:
     ap.add_argument("--mode", choices=("direct", "webvpn"), default="direct")
     ap.add_argument("--staging-dir", required=True, help="Staging directory for verified PDFs")
     ap.add_argument("--publisher", default="", help="Filter to a single publisher name")
+    ap.add_argument("--exclude-publisher", default="", help="Comma-separated publisher names to skip (e.g. Elsevier)")
     ap.add_argument("--preset", default="", help="Optional local preset JSON (e.g., presets/my_school.local.json)")
     ap.add_argument("--webvpn-base", default="", help="Optional WebVPN gateway base URL")
     ap.add_argument("--profile-dir", default="", help="Persistent browser profile directory")

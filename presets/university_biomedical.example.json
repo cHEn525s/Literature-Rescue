@@ -64,7 +64,65 @@
       "min_host_interval_sec": 40.0,
       "breather_every": 15,
       "breather_sec": 180
+    },
+    "ego_browser_packet": {
+      "mode": "channel_sequential",
+      "delay_min_sec": 10.0,
+      "delay_max_sec": 22.0,
+      "max_per_channel_per_day": 50,
+      "breather_every": 18,
+      "breather_sec": 180
     }
+  },
+  "library_portals": {
+    "navigation_url": "https://lib.example.edu.cn/databases",
+    "note": "在本地私有 presets/my_school.local.json 中填写你本校图书馆已核实的电子期刊与综合聚合全文库入口（切勿提交到公共 Git 仓库）。",
+    "aggregators": [
+      {
+        "key": "ebsco",
+        "name": "EBSCO (ASC / MEDLINE with Full Text)",
+        "entry_url": "https://research.ebsco.com/",
+        "status": "subscribed_example",
+        "supports_no_doi": true,
+        "playbook": "ebsco_viewer_api",
+        "note": "联合检索覆盖多库全文，无 DOI 条目按题名检索；优先使用本入口而非单社裸撞"
+      },
+      {
+        "key": "proquest",
+        "name": "ProQuest Central",
+        "entry_url": "https://www.proquest.com/",
+        "status": "check_local",
+        "supports_no_doi": true,
+        "playbook": "aggregator_search"
+      }
+    ],
+    "publishers": [
+      {
+        "key": "ama_jama",
+        "name": "AMA / JAMA Network",
+        "doi_prefixes": ["10.1001"],
+        "entry_url": "https://jamanetwork.com/",
+        "status": "check_local",
+        "playbook": "silverchair_cookie_fetch"
+      },
+      {
+        "key": "asco",
+        "name": "ASCO Publications (JCO)",
+        "doi_prefixes": ["10.1200"],
+        "entry_url": "https://ascopubs.org/",
+        "status": "check_local",
+        "playbook": "atypon_pdfdirect"
+      }
+    ],
+    "archives_and_backfiles": [
+      {
+        "key": "nstl_archive",
+        "name": "NSTL 回溯期刊库（如 LWW / OUP / Karger / Cambridge）",
+        "entry_url": "http://archive.nstl.gov.cn/Archives/",
+        "status": "check_local",
+        "playbook": "nstl_archive_check"
+      }
+    ]
   },
   "channels": {
     "scihub_active_mirrors": [

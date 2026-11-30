@@ -15,7 +15,7 @@ description: >
 |---|---|
 | **什么时候用我** | 阶段 A/B 全部抓取结束，准备把 `_staging/` 里的 PDF 按原始分组回写交付并验收对账时（**纯本地离线，不挑网络、不挑 Agent**）。 |
 | **我要实现的目标** | PyMuPDF 严格质检（自动按 `canonical_uid` 复用跨目录重复 DOI 正文）→ 独立新目录生成每组 4 件套 → 四等式双口径 100% PASS。 |
-| **开箱即用脚本** | 交付：`scripts/deliver_reconcile.py --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page`<br>独立复核：`scripts/deliver_reconcile.py --verify-only --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录>` |
+| **开箱即用脚本** | 若有 `ego-browser` 独立交付包先回流：`scripts/packet_helper.py ingest-packet --packet-dir <子交付目录> --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/EGO`<br>交付：`scripts/deliver_reconcile.py --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page`<br>独立复核：`scripts/deliver_reconcile.py --verify-only --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录>` |
 | **完成标志** | `--verify-only` 输出 `all_pass: true` + `final_reconciliation.csv` + 每组 4 件套完整，且**原始输入目录 0 修改**。 |
 | **用户可直接发送口令** | `请用 lit-rescue-deliver 对 <工作目录>/_state 运行阶段 C 质检与 4 件套回写，输出到 <新交付根目录>，并执行 --verify-only 四等式验收。` |
 

@@ -22,8 +22,9 @@
 
 | 层级 | 引擎与脚本 | 适用场景 | 熔断与切换条件 |
 |---|---|---|---|
-| **Tier 1 · HTTP 快车道** | `elsevier_api`、`webvpn_runner.py`、纯 HTTP 批量脚本 | OA/MDPI、灰源、Elsevier API、无强验证直连社、已持票据的 WebVPN | 单出版商前 2 篇连续 403/CF/Turnstile 或登录跳转 → 立即熔断转 Tier 2 |
-| **Tier 2 · 可见浏览器人机协同** | `scripts/interactive_browser_runner.py`（复用 `scansci_pdf.browser_backend`，默认 `patchright` + `channel="chrome"` + `headless=False` + 持久化 Profile） | `CF_PENDING` 强防护出版商、CARSI 联邦登录、WebVPN 交互式验证与按社人工探针 | 遇登录页或人机验证框**自动暂停，由用户亲自在可见窗口完成操作（严禁自动绕过验证码）**；确认有订购后同窗口慢速收割（4.5–8s/篇），确认无订购立即整社结案 |
+| **Tier 1 · HTTP 快车道（轮转交错）** | `elsevier_b1_runner.py`、`webvpn_runner.py`（`campus`/`webvpn` 多社轮转） | OA/MDPI、灰源、Elsevier API、无强验证直连社、WebVPN 兜底 | 单出版商前 2 篇连续 403/CF/Turnstile 或登录跳转 → 立即熔断转 Tier 2 |
+| **Tier 2 · 首选 `ego-browser` 对话式人机协同（按渠道串行）** | **`ego-browser`（`ego-lite`）+ `references/ego_portal_playbooks.md` + `scripts/packet_helper.py`** | **聚合全文库（EBSCO/Ovid/ProQuest/NSTL）**、`CF_PENDING` 强防护社（Silverchair/Atypon）、无 DOI 题名检索、需确认页面真实机构横幅 | 每渠道 1–2 篇真实探针 → 通则低频串行（`10–22s`、单渠道日限 `45–60` 篇）；遇登录/验证码**在聊天中直接通知用户点一下（零 `input()` 阻塞）**；输出独立交付包后用 `ingest-packet` 一键验真回流主账本 |
+| **Tier 2 备选 · 无 `ego-browser` 命令行脚本** | `scripts/interactive_browser_runner.py`（`patchright` + `headless=False` + `DownloadCapture`） | 仅在未安装 `ego-browser` 环境下兜底使用 | 遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行；严禁自动绕过验证码 |
 
 > **Windows 沙箱 `WinError 5` 放行提示**：部分 Agent（如 DSH / Codex / AGY）在受限工作区沙箱内启动 Chromium/Patchright 驱动管道会触发 `PermissionError: [WinError 5] Access is denied`。遇到该错误时，请以非沙箱权限（`BypassSandbox`）或直接在本地终端启动 `interactive_browser_runner.py`。
 

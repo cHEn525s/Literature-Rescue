@@ -19,7 +19,7 @@
 ## 3. 桶内锁死单通道、双引擎分层与终态红线
 - **禁止桶内盲目溢出**：不要对未分桶清单跑 `fastest` 20 源竞速；2023–2026 新文严禁空跑灰源。
 - **B2 终态硬红线**：仅当页面**明确识别出本校机构身份且仍无全文**时才允许标 `institution_no_subscription` 终态；未识别机构身份一律标 `campus_not_recognized` 路由给 `B3`/`B4`。`ledger.py route-failures` 严格按 `(uid, bucket)` 匹配且不误杀 `deferred` 待复核项。
-- **双引擎人机协同 + 反爬合规**：HTTP 快车道单出版商前 2 篇连续 403/CF 立刻止损，转 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，遇登录/人机验证自动暂停由用户手动完成，**严禁自动绕过 CAPTCHA/Turnstile**；若遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行）；遇 WebVPN `limited.png` 立刻进入 20 分钟自动冷却。
+- **双引擎人机协同 + 反爬合规**：HTTP 快车道（多社轮转）单出版商前 2 篇连续 403/CF 立刻止损；Tier 2 **首选 `ego-browser`（`ego-lite`）对话式人机协同**（参考 `skills/lit-rescue-execute/references/ego_portal_playbooks.md`，配合 `scripts/packet_helper.py` 馆藏匹配/派单/交付包回流；按渠道逐个推进 `10–22s`，遇登录/验证直接在聊天中请用户手动完成，**严禁自动绕过 CAPTCHA/Turnstile**）；仅在未安装 `ego-browser` 时降级使用 `scripts/interactive_browser_runner.py`（遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行）；遇 WebVPN `limited.png` 立刻进入自动冷却。
 
 ## 4. 质量与只读安全红线
 - **严禁直接修改用户原始交付目录**：原始目录仅作只读对照，产出统一写入独立工作目录。

@@ -15,7 +15,7 @@ description: >
 |---|---|
 | **什么时候用我** | `lit-rescue-triage` 已生成 `_state/triage_master.json` 准备开抓时；或阶段 A 封箱切网后接力跑阶段 B 时。 |
 | **我要实现的目标** | **全程最多切 1 次网**：阶段 A（代理态）清光 OA/灰源/无 DOI 并封箱交接 → 阶段 B（校园网态）按分流诊断收割机构全文与可见浏览器兜底，全部验真入账。 |
-| **开箱即用脚本** | 阶段 A：`scripts/stage_a_runner.py --work-dir <工作目录>`<br>阶段 B 体检：`scripts/probe_network.py`<br>阶段 B1：`scripts/elsevier_b1_runner.py --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B1`<br>阶段 B2/B4：`scripts/webvpn_runner.py --mode campus\|webvpn --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/<桶>`<br>Tier 2 浏览器：`scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING --staging-dir <工作目录>/_staging/CF_PENDING` |
+| **开箱即用脚本** | 阶段 A：`scripts/stage_a_runner.py --work-dir <工作目录>`<br>阶段 B 体检：`scripts/probe_network.py`<br>阶段 B-0 馆藏匹配与派单：`scripts/packet_helper.py match-holdings` / `export-brief`<br>阶段 B1：`scripts/elsevier_b1_runner.py --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B1`<br>阶段 B2/B4（HTTP 轮转）：`scripts/webvpn_runner.py --mode campus\|webvpn --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/<桶>`<br>Tier 2 首选：**`ego-browser` 对话式人机协同**（攻略见 `references/ego_portal_playbooks.md`，回流用 `scripts/packet_helper.py ingest-packet`）；仅无 `ego-browser` 时降级用 `scripts/interactive_browser_runner.py` |
 | **完成标志 → 下一步** | 阶段 A 结束自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md`；阶段 B 全部桶收尾 → **转交 `lit-rescue-deliver`（阶段 C 纯本地离线交付）**。 |
 | **用户可直接发送口令** | 阶段 A：`请用 lit-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。`<br>阶段 B：直接粘贴 `HANDOFF_TO_STAGE_B.md` 里的启动口令给 DSH / 无 TUN Codex。 |
 
@@ -59,10 +59,12 @@ description: >
    - **B2 终态硬红线**：每社 2 篇探针中，**仅当页面明确识别出本校机构身份且仍提示无全文时**才标 `institution_no_subscription` 终态；未识别机构一律标 `campus_not_recognized` 转 `B3/B4`；连续 403/CF 立刻整社止损转 `B3` 或 `CF_PENDING`。
 3. **`B3`（CARSI 补位桶）**：仅处理 B1/B2 漏网且属 CARSI 平台的社，逐家登录复用会话，多平台轮转 + `12–22s`（单社最小间隔 `45s`）。
 4. **`B4`（WebVPN 柔和兜底桶）**：调用 `scripts/webvpn_runner.py --mode webvpn --state-dir <工作目录>/_state ...`，默认**多社轮转 + `15–28s` + 单社最小间隔 `55s` + 每 15 请求休眠 5 分钟** + 检测 `limited.png` / `"没有权限访问该资源"` 自动 `30 分钟` 冷却续跑。
-5. **双引擎人机协同兜底（`CF_PENDING` / 强验证站点）**：
-   - 当 HTTP 快车道因 403/Cloudflare/SSO 熔断时，切换到 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，支持 `page.on("download")` 自动接管手动点击下载的 Blob/阅读器 PDF；探针确认后自动对所有通过社执行**多社轮转柔和收割 `12–25s` + 单社最小间隔 `40s` + 三重配额闸门**）。
-   - **合规与操作铁律**：遇登录页或人机验证框自动暂停，**由用户亲自在可见窗口完成登录/点击验证（严禁任何自动绕过验证码行为）**；确认无订购立即整社结案。
-   - **Windows 沙箱放行提示**：若 Agent 工作区沙箱拦截 Chromium 命名管道导致 `WinError 5` / `PermissionError`，请申请主机放行（`BypassSandbox`）或改在本地普通终端运行该脚本。
+5. **Tier 2 · 人机协同浏览器兜底（聚合全文库 / `CF_PENDING` / 强验证站点）**：
+   - **首选方案（`ego-browser` 对话式人机协同，强推）**：
+     - 先用 `scripts/packet_helper.py match-holdings --preset presets/my_school.local.json --state-dir <工作目录>/_state` 对照本地私有馆藏目录（含 EBSCO/Ovid/ProQuest 聚合库与已订购/未订购社清单），再用 `export-brief` 自动生成结构化派单口令交给 DSH / AGY + `ego-browser`。
+     - 执行端遵循 `references/ego_portal_playbooks.md`：**按渠道逐个推进**（每渠道 1–2 篇真实全文探针 → 通则低频串行 `10–22s`、单渠道日限 `45–60` 篇 → 不通立刻整渠道止损/暂缓）；遇学校登录或人机验证时保留标签页并在聊天直接通知用户手动完成（告别终端 `input()` 阻塞与 `WinError 5`，严禁自动绕过验证码）；输出独立交付包（`pdfs/<UID>.pdf` + `results.jsonl` + `渠道汇总.md`）。
+     - 跑完带回主工作区，一条命令 `scripts/packet_helper.py ingest-packet --packet-dir <交付目录> --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/EGO` 完成 PyMuPDF 独立复验与无损入账。
+   - **无 `ego-browser` 时的命令行备选**：仅在未安装 `ego-browser` 的纯命令行环境下，再降级使用 `scripts/interactive_browser_runner.py`（可见 Chrome `headless=False` + 持久化会话 + `page.on("download")` 自动接管手动点击下载；若 Agent 沙箱触发 Windows `WinError 5`，需放行沙箱或在本地终端运行）。
 
 ## 入账铁律
 所有下载落地 `_staging/<bucket>/` 后必须经 `scripts/verify_pdf.py` 核验通过方可追加写入 `_state/rescued_registry.jsonl`；全部成功与失败均记入 `_state/attempt_log.jsonl`。详见 `references/network_and_channels.md`。

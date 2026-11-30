@@ -66,8 +66,9 @@ lit-rescue-kit/
     ├── elsevier_b1_runner.py               # 阶段 B1 内置脚本：Elsevier Retrieval API 极速批跑与 NOT_ENTITLED 路由
     ├── verify_pdf.py                       # PyMuPDF 严格正文质检（支持 --strict-first-page 首页身份复核）
     ├── probe_network.py                    # 10 秒出口、多出版社分流识别（FULL_CAMPUS / SPLIT_TUNNEL）与 Elsevier/WebVPN 探针
-    ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和节流执行器（支持 --state-dir 直写账本与 B2 机构识别红线）
-    ├── interactive_browser_runner.py       # 可见浏览器人机协同按社探针与慢速收割器（自动接管手动点击下载，严禁绕过验证码）
+    ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和轮转执行器（支持 --state-dir 直写账本与 B2 机构识别红线）
+    ├── packet_helper.py                    # 馆藏入口匹配、DSH+ego-browser 派单口令生成与子交付包一键验真回流主账本
+    ├── interactive_browser_runner.py       # 无 ego-browser 时的命令行可见浏览器备选脚本（严禁绕过验证码）
     ├── deliver_reconcile.py                # 多目录 4 件套回写（支持 canonical_uid 复用）+ 独立 --verify-only 四等式对账
     ├── patch_scansci_p0.py                 # 一键修复底层 scansci-pdf 已知 P0 问题（支持一键回滚）
     └── setup_kit.py                        # 一键跨 Agent 自动安装与 Python 3.11+ 环境自检脚本
@@ -197,11 +198,16 @@ python scripts/webvpn_runner.py --mode campus --state-dir <工作目录>/_state 
 python scripts/webvpn_runner.py --mode webvpn --state-dir <工作目录>/_state --preset presets/my_school.local.json `
   --cookie-file <你的 instsci-cookies.json 路径> --staging-dir <工作目录>/_staging/B4
 
-# Tier 2 · 可见浏览器人机协同（探针确认后多社轮转 12-25s + 自动接管手动点击下载；遇验证自动暂停由用户操作）
+# Tier 2 · 首选 ego-browser 人机协同闭环（馆藏核对 → 生成 DSH 派单口令 → 子交付包一键验真回流主账本）
+python scripts/packet_helper.py match-holdings --preset presets/my_school.local.json --state-dir <工作目录>/_state
+python scripts/packet_helper.py export-brief --bib <子清单.bib> --delivery-dir <独立交付目录> --preset presets/my_school.local.json --out brief_ego.md
+python scripts/packet_helper.py ingest-packet --packet-dir <独立交付目录> --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/EGO
+
+# Tier 2 备选 · 仅在未安装 ego-browser 时使用的命令行可见浏览器脚本（遇验证自动暂停由用户操作）
 python scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING `
   --mode direct --preset presets/my_school.local.json --staging-dir <工作目录>/_staging/CF_PENDING
 ```
-> 若在受限 Agent 沙箱中运行可见浏览器遇到 Windows `WinError 5`（命名管道被拦截），请在非沙箱权限或本地普通终端中执行上述命令。
+> 推荐优先使用 **`ego-browser` 对话式人机协同**（攻略见 `skills/lit-rescue-execute/references/ego_portal_playbooks.md`），零终端阻塞、完美支持 EBSCO/Ovid 聚合库与 Silverchair/Atypon 复杂页面；若使用备选命令行脚本遇到 Windows 沙箱 `WinError 5`，请在非沙箱权限或本地终端中运行。
 
 ### 4. 阶段 C：PyMuPDF 复验、多目录 4 件套回写与双口径对账
 ```powershell

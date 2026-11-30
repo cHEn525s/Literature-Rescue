@@ -298,7 +298,7 @@ def write_handoff_to_stage_b(work_dir: Path, state_dir: Path, kit_root: Path) ->
 请先读取 {work_dir / 'HANDOFF_TO_STAGE_B.md'}，按照 lit-rescue-execute 技能接力执行阶段 B：
 1. 先运行 probe_network.py 确认 FULL_CAMPUS 还是 SPLIT_TUNNEL_ELSEVIER_ONLY；
 2. 用 scripts/elsevier_b1_runner.py 跑完 B1（Elsevier API）；
-3. 若为 SPLIT_TUNNEL_ELSEVIER_ONLY，B1 跑完后直接优先推进 B3 CARSI / B4 WebVPN 或 scripts/interactive_browser_runner.py 可见浏览器人机协同；若为 FULL_CAMPUS，按 B2(2篇探针，严守机构识别硬红线) -> B3 -> B4 -> 可见浏览器推进。
+3. 若为 SPLIT_TUNNEL_ELSEVIER_ONLY，B1 跑完后直接优先推进 B3 CARSI / B4 WebVPN 或首选 ego-browser 对话式人机协同（可用 scripts/packet_helper.py match-holdings / export-brief 派单，完成后用 ingest-packet 回流主账本）；若为 FULL_CAMPUS，按 B2(多社轮转直连，严守机构识别硬红线) -> B3 -> B4 -> ego-browser 推进（仅无 ego-browser 时再用 interactive_browser_runner.py）。
 工作目录：{work_dir}
 状态账本：{state_dir}
 Python 解释器：{py_exe}
