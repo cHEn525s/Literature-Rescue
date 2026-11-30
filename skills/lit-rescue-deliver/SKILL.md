@@ -8,7 +8,16 @@ description: >
   audited results back to original grouped folders.
 ---
 
-# Lit Rescue Deliver — 统一质检、多目录 4 件套回写与双口径对账
+# Lit Rescue Deliver — 第 3 步：阶段 C 离线质检、4 件套回写与四等式验收
+
+## 技能导航卡（目标导向）
+| 维度 | 说明 |
+|---|---|
+| **什么时候用我** | 阶段 A/B 全部抓取结束，准备把 `_staging/` 里的 PDF 按原始分组回写交付并验收对账时（**纯本地离线，不挑网络、不挑 Agent**）。 |
+| **我要实现的目标** | PyMuPDF 严格质检（自动按 `canonical_uid` 复用跨目录重复 DOI 正文）→ 独立新目录生成每组 4 件套 → 四等式双口径 100% PASS。 |
+| **开箱即用脚本** | 交付：`scripts/deliver_reconcile.py --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page`<br>独立复核：`scripts/deliver_reconcile.py --verify-only --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录>` |
+| **完成标志** | `--verify-only` 输出 `all_pass: true` + `final_reconciliation.csv` + 每组 4 件套完整，且**原始输入目录 0 修改**。 |
+| **用户可直接发送口令** | `请用 lit-rescue-deliver 对 <工作目录>/_state 运行阶段 C 质检与 4 件套回写，输出到 <新交付根目录>，并执行 --verify-only 四等式验收。` |
 
 **核心原则**：纯本地离线处理、**严禁修改用户原始目录任何文件**、按表头名动态匹配 Excel 列、按原始文本块无损过滤 `.bib`、四项硬校验全部通过方可交付。
 

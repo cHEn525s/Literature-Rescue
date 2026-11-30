@@ -61,11 +61,14 @@ lit-rescue-kit/
 └── scripts/
     ├── common.py                           # 脏 DOI 尾部清洗、题名归一化、原始 BibTeX 无损分块、7 大失败分类
     ├── ledger.py                           # 全局状态账本与按桶精准匹配 DAG 动态出队路由器（保护 deferred 项）
-    ├── verify_pdf.py                       # PyMuPDF 严格正文质检（踢出 1 页试读/错配/整期）
+    ├── triage_runner.py                    # 阶段 0 内置脚本：多目录混合、修 SICI、反查无 DOI、纯 HTTP 分桶建账
+    ├── stage_a_runner.py                   # 阶段 A 内置脚本：A1(OA/MDPI)→A2(<=2022灰源)→A3(无DOI) + 自动生成交接单
+    ├── elsevier_b1_runner.py               # 阶段 B1 内置脚本：Elsevier Retrieval API 极速批跑与 NOT_ENTITLED 路由
+    ├── verify_pdf.py                       # PyMuPDF 严格正文质检（支持 --strict-first-page 首页身份复核）
     ├── probe_network.py                    # 10 秒出口、多出版社分流识别（FULL_CAMPUS / SPLIT_TUNNEL）与 Elsevier/WebVPN 探针
-    ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和节流执行器（含 2 篇探针与自动冷却）
-    ├── interactive_browser_runner.py       # 可见浏览器人机协同按社探针与慢速收割器（遇验证自动暂停，严禁绕过验证码）
-    ├── deliver_reconcile.py                # 多目录 4 件套回写 + 独立 --verify-only 四等式对账
+    ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和节流执行器（支持 --state-dir 直写账本与 B2 机构识别红线）
+    ├── interactive_browser_runner.py       # 可见浏览器人机协同按社探针与慢速收割器（自动接管手动点击下载，严禁绕过验证码）
+    ├── deliver_reconcile.py                # 多目录 4 件套回写（支持 canonical_uid 复用）+ 独立 --verify-only 四等式对账
     ├── patch_scansci_p0.py                 # 一键修复底层 scansci-pdf 已知 P0 问题（支持一键回滚）
     └── setup_kit.py                        # 一键跨 Agent 自动安装与 Python 3.11+ 环境自检脚本
 ```
@@ -150,7 +153,16 @@ python scripts/patch_scansci_p0.py --restore
 
 ---
 
-## 五、分阶段实操命令手册
+## 五、三技能目标导向速查与实操命令手册
+
+不知道当前该调哪个 Skill？直接对照下表，把「可直接发送的口令」改好路径发给你的 Agent 即可：
+
+| 步序 | 用哪个 Skill | 什么情况用 / 网络态 | 要实现的目标与内置脚本 | 推荐发送给 Agent 的口令 |
+|---|---|---|---|---|
+| **第 1 步** | **`lit-rescue-triage`** | 刚拿到 `.bib` 清单，还没开始下 PDF（开代理、关校园 VPN） | 用 `triage_runner.py` 清洗脏 DOI/SICI、反查缺失 DOI、纯 HTTP 分桶建账 `_state/triage_master.json` | `请用 lit-rescue-triage 对 <原始目录> 运行阶段 0，结果写入 <工作目录>/_state，只汇报分桶汇总表。` |
+| **第 2A 步** | **`lit-rescue-execute`**（阶段 A） | 分桶建账完成（保持代理态，不切网） | 用 `stage_a_runner.py` 串行跑完 `A1/A2/A3`，自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md` | `请用 lit-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。` |
+| **第 2B 步** | **`lit-rescue-execute`**（阶段 B） | 切网一次（退出 Clash 连 EasyConnect 切 DSH，或关 TUN 留 Codex） | 先 `probe_network.py` 判分流 → `elsevier_b1_runner.py` → `webvpn_runner.py` / CARSI → `interactive_browser_runner.py` 可见浏览器人机协同 | 直接复制粘贴 `<工作目录>/HANDOFF_TO_STAGE_B.md` 第 4 节自动生成好的启动口令！ |
+| **第 3 步** | **`lit-rescue-deliver`**（阶段 C） | 所有波次结束，准备验收交付（纯本地离线，不挑网络） | 用 `deliver_reconcile.py` 复验 PDF、生成各组 4 件套并运行 `--verify-only` 四等式 100% PASS | `请用 lit-rescue-deliver 对 <工作目录>/_state 做阶段 C 质检与 4 件套回写到 <新交付根目录>，并跑 --verify-only 验收。` |
 
 ### 1. 10 秒网络、多出版社分流与 Elsevier 真实验权检测（阶段 B 启动前必跑）
 ```powershell

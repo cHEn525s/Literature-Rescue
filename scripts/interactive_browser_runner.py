@@ -139,6 +139,38 @@ def pause_for_human(reason: str, url: str) -> str:
     return ans
 
 
+class DownloadCapture:
+    """Captures manual or button-triggered Playwright browser downloads for verification."""
+
+    def __init__(self, tmp_dir: Path):
+        self.tmp_dir = tmp_dir
+        self.files: list[tuple[Path, str]] = []
+
+    def on_download(self, download: Any) -> None:
+        try:
+            self.tmp_dir.mkdir(parents=True, exist_ok=True)
+            name = safe_filename_part(getattr(download, "suggested_filename", "") or f"dl_{int(time.time()*1000)}.pdf")
+            dst = self.tmp_dir / f"{int(time.time()*1000)}_{name}"
+            download.save_as(str(dst))
+            self.files.append((dst, getattr(download, "url", "") or "browser_download"))
+            print(f"  [CAPTURED DOWNLOAD] {dst.name}", flush=True)
+        except Exception as exc:
+            print(f"  [DOWNLOAD CAPTURE WARN] {exc}", flush=True)
+
+    def consume_verified(self, staging_pub_dir: Path, rec: dict[str, Any]) -> dict[str, Any] | None:
+        while self.files:
+            fp, src_url = self.files.pop()
+            try:
+                data = fp.read_bytes() if fp.is_file() else b""
+            finally:
+                fp.unlink(missing_ok=True)
+            ok, pg, vm, vn, saved_fp, _ = save_verified_pdf(data, staging_pub_dir, rec)
+            if ok:
+                return {"status": "success", "staging_pdf": saved_fp, "source_url": src_url,
+                        "pages": pg, "verify_method": vm, "version_note": vn}
+        return None
+
+
 def fetch_paper_via_page(
     page: Any,
     rec: dict[str, Any],
@@ -153,46 +185,66 @@ def fetch_paper_via_page(
     target = rec.get("canon_url") or rec.get("url") or (f"https://doi.org/{doi}" if doi else "")
     if not target:
         return {"status": "failed", "fail_stage": "no_online_pdf_found", "fail_reason": "Missing DOI and URL"}
-    page.goto(convert_url(target), wait_until="domcontentloaded", timeout=45000)
-    time.sleep(1.5)
-    for _ in range(3):
-        html = page.content()
-        gate = detect_gate(page.url, html, rate_markers)
-        if gate == "rate_limit":
-            print(f"[COOLDOWN] WebVPN rate limit detected; sleeping {cooldown_sec // 60} min...", flush=True)
-            time.sleep(cooldown_sec)
-            page.reload(wait_until="domcontentloaded", timeout=45000)
-            continue
-        if gate in ("challenge", "login"):
-            act = pause_for_human(f"Detected {gate} gate for {rec['uid']} ({doi or rec.get('title','')[:40]})", page.url)
-            if act == "n":
-                return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "User confirmed no subscription"}
-            if act == "s":
-                return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"User deferred at {gate}"}
-            time.sleep(1.0)
-            continue
-        break
-    else:
-        return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": "Gate still active after retries"}
+    cap = DownloadCapture(staging_pub_dir / "_dl_tmp")
+    if hasattr(page, "on"):
+        page.on("download", cap.on_download)
+    try:
+        page.goto(convert_url(target), wait_until="domcontentloaded", timeout=45000)
+        time.sleep(1.5)
+        for _ in range(3):
+            hit = cap.consume_verified(staging_pub_dir, rec)
+            if hit:
+                return hit
+            html = page.content()
+            gate = detect_gate(page.url, html, rate_markers)
+            if gate == "rate_limit":
+                print(f"[COOLDOWN] WebVPN rate limit detected; sleeping {cooldown_sec // 60} min...", flush=True)
+                time.sleep(cooldown_sec)
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                continue
+            if gate in ("challenge", "login"):
+                act = pause_for_human(f"Detected {gate} gate for {rec['uid']} ({doi or rec.get('title','')[:40]})", page.url)
+                hit = cap.consume_verified(staging_pub_dir, rec)
+                if hit:
+                    return hit
+                if act == "n":
+                    return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "User confirmed no subscription"}
+                if act == "s":
+                    return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"User deferred at {gate}"}
+                time.sleep(1.0)
+                continue
+            break
+        else:
+            return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": "Gate still active after retries"}
 
-    cands = extract_pdf_urls(page.content(), page.url, doi)
-    for pu in cands:
-        try:
-            resp = page.request.get(convert_url(pu), timeout=35000)
-            ok, pg, vm, vn, fp, err = save_verified_pdf(resp.body(), staging_pub_dir, rec)
-            if ok:
-                return {"status": "success", "staging_pdf": fp, "source_url": pu, "pages": pg, "verify_method": vm, "version_note": vn}
-        except Exception:
-            continue
-    if interactive_probe:
-        act = input(
-            f"  [PROBE {rec['uid']}] Auto PDF extract missed. Confirm: [n]o-sub (institution shown) / [c]ampus-not-recognized / [Enter] defer: "
-        ).strip().lower()
-        if act == "n":
-            return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "Human probe confirmed no subscription"}
-        if act == "c":
-            return {"status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": "Human probe confirmed campus identity not recognized"}
-    return {"status": "deferred", "fail_stage": "pdf_entry_unrecognized", "fail_reason": f"No verified PDF from {len(cands)} candidate(s)"}
+        cands = extract_pdf_urls(page.content(), page.url, doi)
+        for pu in cands:
+            try:
+                resp = page.request.get(convert_url(pu), timeout=35000)
+                ok, pg, vm, vn, fp, err = save_verified_pdf(resp.body(), staging_pub_dir, rec)
+                if ok:
+                    return {"status": "success", "staging_pdf": fp, "source_url": pu, "pages": pg, "verify_method": vm, "version_note": vn}
+            except Exception:
+                continue
+        if interactive_probe:
+            act = input(
+                f"  [PROBE {rec['uid']}] Auto PDF extract missed. You may click Download PDF in browser then press [Enter], "
+                "or type [n]o-sub (institution shown) / [c]ampus-not-recognized / [d]efer: "
+            ).strip().lower()
+            hit = cap.consume_verified(staging_pub_dir, rec)
+            if hit:
+                return hit
+            if act == "n":
+                return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "Human probe confirmed no subscription"}
+            if act == "c":
+                return {"status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": "Human probe confirmed campus identity not recognized"}
+        return {"status": "deferred", "fail_stage": "pdf_entry_unrecognized", "fail_reason": f"No verified PDF from {len(cands)} candidate(s)"}
+    finally:
+        if hasattr(page, "remove_listener"):
+            try:
+                page.remove_listener("download", cap.on_download)
+            except Exception:
+                pass
 
 
 def _record_outcome(led: Ledger | None, bucket: str, mode: str, rec: dict[str, Any], res: dict[str, Any]) -> None:

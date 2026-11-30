@@ -8,7 +8,16 @@ description: >
   or plan batched acquisition without wasting tokens or hammering publishers.
 ---
 
-# Lit Rescue Triage — 全局混合、清洗、嗅探分桶与 DAG 路由
+# Lit Rescue Triage — 第 1 步：阶段 0 清洗、补 DOI 与分桶建账
+
+## 技能导航卡（目标导向）
+| 维度 | 说明 |
+|---|---|
+| **什么时候用我** | 刚拿到一批 `.bib` / 多目录文献清单，**尚未开始下载 PDF** 时（代理态）。 |
+| **我要实现的目标** | 混合去重 → 洗净脏 DOI/SICI → 反查缺失 DOI → 纯 HTTP 嗅探 OA/出版商 → 生成唯一账本 `_state/triage_master.json`。 |
+| **开箱即用脚本** | `scripts/triage_runner.py --state-dir <工作目录>/_state --input <原始目录> --preset presets/my_school.local.json`（不下载 PDF）。 |
+| **完成标志 → 下一步** | 拿到精简分桶统计表与 `_state/triage_master.json` → **不切网，立即转交 `lit-rescue-execute` 跑阶段 A**。 |
+| **用户可直接发送口令** | `请用 lit-rescue-triage 对 <原始目录> 运行阶段 0（triage_runner.py），结果写入 <工作目录>/_state，只汇报分桶汇总表。` |
 
 **核心原则**：先混合、后清洗、只查不载、一次分桶、DAG 单向路由。绝不对未分类清单直接跑 `fastest` 全渠道竞速。
 

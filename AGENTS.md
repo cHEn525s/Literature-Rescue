@@ -29,7 +29,10 @@
 - **首选解释器**：优先复用 `scansci-pdf` 内置虚拟环境 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`（macOS/Linux 为 `~/.scansci-pdf/venv/bin/python`，通常已预装 Python 3.11+、`scansci_pdf`、`pymupdf`、`openpyxl`、`requests`）。
 - 首次接入或排查环境缺失时，统一运行 `scripts/setup_kit.py --check`（或 `--install-deps`）自动定位并校验依赖。
 
-## 6. 技能索引
-- Stage 0 嗅探分桶与 DAG 路由：`skills/lit-rescue-triage/SKILL.md`
-- Stage A/B 分桶批量执行与网络诊断：`skills/lit-rescue-execute/SKILL.md`
-- Stage C 质检、多目录回写与双口径对账：`skills/lit-rescue-deliver/SKILL.md`
+## 6. 技能目标导向速查表（什么时候用哪个 Skill）
+
+| 顺序 | 技能名称 | 触发场景 / 你手里有什么 | 目标与内置脚本 | 完成后交接给谁 |
+|---|---|---|---|---|
+| **第 1 步** | `lit-rescue-triage`（`skills/lit-rescue-triage/SKILL.md`） | 刚拿到待抓 `.bib` / 多目录清单，还没下 PDF（代理态） | 用 `scripts/triage_runner.py` 清洗脏 DOI/SICI、反查无 DOI、去重并纯 HTTP 分桶，生成 `_state/triage_master.json` | 不切网，交给 `lit-rescue-execute` 跑阶段 A |
+| **第 2 步** | `lit-rescue-execute`（`skills/lit-rescue-execute/SKILL.md`） | `_state/triage_master.json` 已就绪，或已切入校园网态准备跑阶段 B | 阶段 A 用 `scripts/stage_a_runner.py` 清 OA/灰源/无 DOI 并自动生成 `HANDOFF_TO_STAGE_B.md`；阶段 B 先跑 `probe_network.py`，再按 `elsevier_b1_runner.py` → `webvpn_runner.py`（支持 `--state-dir` 直写账本）→ `interactive_browser_runner.py` 推进 | 全部桶收尾后，交给 `lit-rescue-deliver` 跑阶段 C |
+| **第 3 步** | `lit-rescue-deliver`（`skills/lit-rescue-deliver/SKILL.md`） | 抓取结束，准备把 `_staging/` 回写交付并做最终验收（纯本地离线） | 用 `scripts/deliver_reconcile.py`（支持 `--strict-first-page` 与 `canonical_uid` 重复 DOI 复用）生成各组 4 件套，并用 `--verify-only` 跑通四等式 100% PASS | 任务闭环交付（原目录 0 修改） |

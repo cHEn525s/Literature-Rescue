@@ -8,9 +8,18 @@ description: >
   campus/EasyConnect/WebVPN/Elsevier entitlement, or preventing MCP token burn.
 ---
 
-# Lit Rescue Execute — 双态分桶执行与低风控抓取规范
+# Lit Rescue Execute — 第 2 步：阶段 A/B 双态批量抓取与人机协同
 
-**核心原则**：全程最多切 1 次网；**Agent 只做指挥官（调本地脚本 + 读摘要），严禁循环调单篇 MCP 工具**；桶内锁死单通道，不盲目跨源竞速。
+## 技能导航卡（目标导向）
+| 维度 | 说明 |
+|---|---|
+| **什么时候用我** | `lit-rescue-triage` 已生成 `_state/triage_master.json` 准备开抓时；或阶段 A 封箱切网后接力跑阶段 B 时。 |
+| **我要实现的目标** | **全程最多切 1 次网**：阶段 A（代理态）清光 OA/灰源/无 DOI 并封箱交接 → 阶段 B（校园网态）按分流诊断收割机构全文与可见浏览器兜底，全部验真入账。 |
+| **开箱即用脚本** | 阶段 A：`scripts/stage_a_runner.py --work-dir <工作目录>`<br>阶段 B 体检：`scripts/probe_network.py`<br>阶段 B1：`scripts/elsevier_b1_runner.py --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B1`<br>阶段 B2/B4：`scripts/webvpn_runner.py --mode campus\|webvpn --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/<桶>`<br>Tier 2 浏览器：`scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING --staging-dir <工作目录>/_staging/CF_PENDING` |
+| **完成标志 → 下一步** | 阶段 A 结束自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md`；阶段 B 全部桶收尾 → **转交 `lit-rescue-deliver`（阶段 C 纯本地离线交付）**。 |
+| **用户可直接发送口令** | 阶段 A：`请用 lit-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。`<br>阶段 B：直接粘贴 `HANDOFF_TO_STAGE_B.md` 里的启动口令给 DSH / 无 TUN Codex。 |
+
+**核心原则**：全程最多切 1 次网；**Agent 只做指挥官（调内置脚本 + 读摘要），严禁循环调单篇 MCP 工具**；桶内锁死单通道，不盲目跨源竞速。
 
 ## 执行前检查（10 秒）
 1. **选对 Python 3.11+ 解释器**：Windows 优先使用 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`（macOS/Linux 用 `~/.scansci-pdf/venv/bin/python`），避开可能指向 Microsoft Store 占位的裸 `python`。可用 `setup_kit.py --check` 一键验活。
@@ -40,7 +49,7 @@ description: >
 3. **`B3`（CARSI 补位桶）**：仅处理 B1/B2 漏网且属 CARSI 平台的社，逐家登录一次复用会话，1 线程 + `4–7s`。
 4. **`B4`（WebVPN 精简兜底桶）**：调用 `scripts/webvpn_runner.py`，严格 `1 线程` + **`5.5–9.0s`** + 每 38 次请求休眠 4 分钟 + 检测 `limited.png` / `"没有权限访问该资源"` 自动 20 分钟冷却续跑。
 5. **双引擎人机协同兜底（`CF_PENDING` / 强验证站点）**：
-   - 当 HTTP 快车道因 403/Cloudflare/SSO 熔断时，切换到 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，默认复用 `scansci_pdf` 的 `patchright` + `channel="chrome"`）。
+   - 当 HTTP 快车道因 403/Cloudflare/SSO 熔断时，切换到 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，默认复用 `scansci_pdf` 的 `patchright` + `channel="chrome"`；支持 `page.on("download")` 自动接管用户在窗口内手动点击「Download PDF」下载的 Blob/阅读器文件并自动验真入账）。
    - **合规与操作铁律**：遇登录页或人机验证框自动暂停，**由用户亲自在可见窗口完成登录/点击验证（严禁任何自动绕过验证码行为）**；每社 1–2 篇人工探针确认有订购后再同窗口慢速收割，确认无订购立即整社结案。
    - **Windows 沙箱放行提示**：若 Agent 工作区沙箱拦截 Chromium 命名管道导致 `WinError 5` / `PermissionError`，请申请主机放行（`BypassSandbox`）或改在本地普通终端运行该脚本。
 

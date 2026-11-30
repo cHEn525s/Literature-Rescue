@@ -24,8 +24,13 @@ MANUSCRIPT_MARKERS = (
 def _tokens(s: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]{3,}", (s or "").lower()))
 
+def _compact_alnum(s: str) -> str:
+    joined = re.sub(r"(?<=\w)[\-\u2010]\s*\n\s*(?=\w)", "", s or "")
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", joined.lower())
+
 def verify_pdf(pdf_path: str | Path, rec: dict[str, Any] | None = None,
-               min_bytes: int = 10240, max_pages: int = 150) -> tuple[bool, int, str, str, str]:
+               min_bytes: int = 10240, max_pages: int = 150,
+               strict_first_page: bool = False) -> tuple[bool, int, str, str, str]:
     """Return (ok, pages, verify_method, version_note, reject_reason)."""
     p = Path(pdf_path)
     if not p.is_file():
@@ -39,6 +44,7 @@ def verify_pdf(pdf_path: str | Path, rec: dict[str, Any] | None = None,
     try:
         doc = pymupdf.open(str(p))
         pages = doc.page_count
+        front = (doc[0].get_text("text") or "") if pages > 0 else ""
         text = "\n".join((doc[i].get_text("text") or "") for i in range(min(3, pages)))
         doc.close()
     except Exception as e:
@@ -76,7 +82,21 @@ def verify_pdf(pdf_path: str | Path, rec: dict[str, Any] | None = None,
         vnote = "出版社 PDF"
 
     if not doi and not title:
-        return True, pages, "basic_pdf_only", vnote, ""
+        return (False, pages, "", vnote, "missing_identity_metadata") if strict_first_page else (True, pages, "basic_pdf_only", vnote, "")
+    if strict_first_page:
+        front_compact = re.sub(r"\s+", "", front.lower())
+        f_doi = bool(doi and (doi in front_compact or ("/" in doi and len(doi.split("/", 1)[-1]) >= 8 and doi.split("/", 1)[-1] in front_compact)))
+        f_toks = _tokens(front)
+        f_ov = (len(t_toks & f_toks) / len(t_toks)) if t_toks else 0.0
+        t_alnum = _compact_alnum(title)
+        f_sub = len(t_alnum) >= 12 and t_alnum in _compact_alnum(front)
+        if f_doi and (f_ov >= 0.4 or f_sub):
+            return True, pages, f"first_page_doi+title({f_ov:.2f})", vnote, ""
+        if f_doi:
+            return True, pages, "first_page_doi", vnote, ""
+        if f_sub or f_ov >= 0.6:
+            return True, pages, f"first_page_title({f_ov:.2f})", vnote, ""
+        return False, pages, "", "", f"first_page_identity_mismatch(doi={f_doi},overlap={f_ov:.2f})"
     if doi_hit and overlap >= 0.4:
         return True, pages, f"doi+title({overlap:.2f})", vnote, ""
     if doi_hit:

@@ -82,7 +82,7 @@ def match_non_acquired(tm_recs: list[dict[str, Any]], ws, hdr_row: int, cols: di
 
 def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
                   rr_by_uid: dict[str, Any], al_by_uid: dict[str, list[dict[str, Any]]],
-                  out_root: Path) -> dict[str, Any]:
+                  out_root: Path, strict_first_page: bool = False) -> dict[str, Any]:
     grp = entry["group"]
     out_dir = out_root / entry.get("delivery_name", f"交付{grp}-rescue")
     pdf_dir = out_dir / "正文 PDF"
@@ -110,11 +110,13 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
 
     for rec in tm_recs:
         uid = rec["uid"]
+        canon_uid = rec.get("canonical_uid") or uid
         m = matched[uid]
         r, seq, excel_doi = m["row"], m["seq"], m["doi"]
-        rrec = rr_by_uid.get(uid)
+        rrec = rr_by_uid.get(uid) or rr_by_uid.get(canon_uid)
         if rrec:
-            ok, pg, vm, vn, rej = verify_pdf(rrec["staging_pdf"], rec)
+            pdf_src = rrec.get("staging_pdf") or rrec.get("pdf_path") or rrec.get("pdf") or ""
+            ok, pg, vm, vn, rej = verify_pdf(pdf_src, rec, strict_first_page=strict_first_page)
             if not ok:
                 raise RuntimeError(f"Staging PDF failed verify_pdf: {uid} ({rej})")
             rdoi = (rrec.get("doi") or "").strip()
@@ -123,7 +125,7 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
             eff_doi = excel_doi or rdoi
             pdf_name = f"{seq:03d}-{safe_filename_part(eff_doi or rec['cite_key'])}.pdf"
             rel_pdf = f"正文 PDF/{pdf_name}"
-            shutil.copy2(rrec["staging_pdf"], pdf_dir / pdf_name)
+            shutil.copy2(pdf_src, pdf_dir / pdf_name)
             archived_by_uid[uid] = rel_pdf
             rescued_keys.add(rec["cite_key"])
             new_ok += 1
@@ -144,7 +146,7 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
                     ws.cell(r, cols["pages"]).value = int(pg)
         else:
             still_miss += 1
-            atts = al_by_uid.get(uid, [])
+            atts = al_by_uid.get(uid) or al_by_uid.get(canon_uid) or []
             last = atts[-1] if atts else {}
             stage, reason = last.get("fail_stage", "unknown"), last.get("fail_reason", "")
             cat, native_st = classify_failure(stage)
@@ -160,8 +162,9 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
 
     # Export chronological 下载日志.jsonl and append 补抓日志 sheet
     grp_logs = sorted(
-        [dict(a, seq=matched[a["uid"]]["seq"], archived_pdf=archived_by_uid.get(a["uid"], ""))
-         for rec in tm_recs for a in al_by_uid.get(rec["uid"], [])],
+        [dict(a, uid=rec["uid"], seq=matched[rec["uid"]]["seq"], archived_pdf=archived_by_uid.get(rec["uid"], ""))
+         for rec in tm_recs
+         for a in (al_by_uid.get(rec["uid"]) or al_by_uid.get(rec.get("canonical_uid") or rec["uid"], []))],
         key=lambda x: (x.get("ts", ""), x.get("uid", "")),
     )
     (out_dir / "下载日志.jsonl").write_text(
@@ -285,6 +288,7 @@ def main() -> None:
     ap.add_argument("--state-dir", required=True)
     ap.add_argument("--out-root", required=True)
     ap.add_argument("--verify-only", action="store_true", help="Independently audit delivered outputs on disk without writing deliverables")
+    ap.add_argument("--strict-first-page", action="store_true", help="Enforce strict first-page DOI/title identity check during delivery")
     args = ap.parse_args()
     sd, out_root = Path(args.state_dir), Path(args.out_root)
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8-sig"))
@@ -302,7 +306,7 @@ def main() -> None:
             if l.strip():
                 a = json.loads(l)
                 al_by_uid[a["uid"]].append(a)
-        rows = [deliver_group(e, tm_by_grp[e["group"]], rr, al_by_uid, out_root) for e in manifest]
+        rows = [deliver_group(e, tm_by_grp[e["group"]], rr, al_by_uid, out_root, strict_first_page=args.strict_first_page) for e in manifest]
 
     csv_path = out_root / "final_reconciliation.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
