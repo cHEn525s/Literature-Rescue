@@ -76,12 +76,16 @@ def next_bucket_for_failure(rec: dict[str, Any], cur_bucket: str, fail_stage: st
     if cur_bucket == "B2":
         if fail_stage == "institution_no_subscription":
             return "B2", True
+        if fail_stage == "campus_not_recognized":
+            return ("B3" if pfx in CARSI_PREFIXES else "B4"), False
         if fail_stage in ("site_403_cloudflare", "cloudflare_stop_loss_skipped", "site_403_or_challenge"):
-            return ("B3" if pfx in CARSI_PREFIXES else "CF_PENDING"), (pfx not in CARSI_PREFIXES)
+            return ("B3" if pfx in CARSI_PREFIXES else "CF_PENDING"), False
         return ("B3" if pfx in CARSI_PREFIXES else "B4"), False
     if cur_bucket == "B3":
         if fail_stage == "institution_no_subscription":
             return "B3", True
+        if fail_stage in ("site_403_cloudflare", "cloudflare_stop_loss_skipped", "site_403_or_challenge"):
+            return "CF_PENDING", False
         return "B4", False
     return cur_bucket, (fail_stage != "webvpn_rate_limited")
 
@@ -102,6 +106,12 @@ class Ledger:
     def rescued_uids(self) -> set[str]:
         return {r["uid"] for r in _read_jsonl(self.rescued_path) if r.get("uid")}
 
+    def record_rescue(self, row: dict[str, Any]) -> None:
+        _append_jsonl(self.rescued_path, row)
+
+    def record_attempt(self, row: dict[str, Any]) -> None:
+        _append_jsonl(self.attempts_path, row)
+
     def next_queue(self, bucket: str) -> list[dict[str, Any]]:
         done = self.rescued_uids()
         out = []
@@ -115,10 +125,12 @@ class Ledger:
 
     def route_failures(self, from_bucket: str) -> dict[str, int]:
         done = self.rescued_uids()
-        latest: dict[str, dict[str, Any]] = {}
+        latest_in_bucket: dict[str, dict[str, Any]] = {}
         for a in _read_jsonl(self.attempts_path):
-            if a.get("uid"):
-                latest[a["uid"]] = a
+            uid = a.get("uid")
+            bucket = a.get("bucket") or a.get("wave") or ""
+            if uid and bucket == from_bucket:
+                latest_in_bucket[uid] = a
         items = self.load_master()
         moved: Counter[str] = Counter()
         for rec in items:
@@ -129,8 +141,8 @@ class Ledger:
             rec["current_bucket"] = cur
             if cur != from_bucket:
                 continue
-            att = latest.get(uid)
-            if not att or att.get("status") in ("success", "succeeded"):
+            att = latest_in_bucket.get(uid)
+            if not att or att.get("status") != "failed":
                 continue
             nxt, term = next_bucket_for_failure(rec, cur, att.get("fail_stage", ""))
             rec["current_bucket"] = nxt

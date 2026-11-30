@@ -20,7 +20,7 @@ description: >
 - **原目录只读**：绝不修改用户原始文件夹。
 
 ### 2. 数据卫生与前置 DOI 修复（必做，高回报）
-1. **规范化 DOI**：剥离 `https://doi.org/`、去空白、小写；校验 `^10\.\d{4,9}/.+`。
+1. **规范化与脏 DOI 清洗**（统一调用 `scripts/common.py` 的 `norm_doi()`）：剥离 `https://doi.org/` / `doi:` 前缀、去空白与零宽字符、小写；自动剥离尾部粘连脏后缀（如 `pt-article`、`[doi]`/`[pii]`、尾随标点与 HTML/XML 尾部标签、URL 查询参数），**同时保留 Wiley SICI DOI 内部的 `<...>` 与 `;2-x`**；严格校验 `^10\.\d{4,9}/\S+$`，非法占位值（如 `N/A`）置空转入无 DOI 反查。
 2. **修复截断的 Wiley SICI DOI**：BibTeX 常在分号 `;` 处把老旧 Wiley DOI 截断（如 `...3.0.co` 丢失 `;2-y`）。用 Crossref 题名/前缀查询还原完整 SICI DOI，避免后续 404。
 3. **无 DOI 提前反查（前置到 Stage 0）**：将缺 DOI 题录单独剥离，用 Crossref / OpenAlex / Semantic Scholar / EuropePMC 批量反查高置信度 DOI（需核对题名重合度 ≥ 0.85 且年份一致）。**补回的新 DOI 直接并入下方主桶（A1/A2/B1/B2）**，不再拖到末尾遗漏机构通道。
 
@@ -36,7 +36,7 @@ description: >
 
 ### 4. DAG 跨桶动态出队（零手动拼表）
 - 使用 `scripts/ledger.py` 管理全局状态（`triage_master.json` + `rescued_registry.jsonl` + `attempt_log.jsonl`）。
-- 每桶启动前调用 `next_queue(bucket)` 自动扣除「已成功入账」与「终态终结」条目；每桶结束后调用 `route_failures()` 按失败类型单向流转。
+- 每桶启动前调用 `next_queue(bucket)` 自动扣除「已成功入账」与「终态终结」条目；每桶结束后调用 `route_failures(from_bucket)`，仅按 `(uid, from_bucket)` 的最后一条 `status == "failed"` 事件单向流转，不会误把上一桶失败重复流转，也不会误杀 `status == "deferred"`（如 A3 访问受限待复核项）。
 - 完整流转规则与终态硬拦截见 `references/dag_routing_rules.md`。
 
 ## 输出给用户的汇报要求

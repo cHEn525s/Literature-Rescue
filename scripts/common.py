@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import unicodedata
 from pathlib import Path
 from typing import Any
 
-DOI_RE = re.compile(r"^10\.\d{4,9}/.+", re.I)
+DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$", re.I)
+_DIRTY_DOI_TAIL_RE = re.compile(
+    r"(?:</?[a-z][^>]*>?|/?pt-article|\s*\[(?:doi|pii)\]|(?:\?|#)\S*)+$",
+    re.I,
+)
 
 FAIL_TAXONOMY: dict[str, tuple[str, str]] = {
     "institution_no_subscription": ("机构无订阅", "订阅/付费"),
@@ -35,14 +40,34 @@ FAIL_TAXONOMY: dict[str, tuple[str, str]] = {
     "verify_rejected": ("候选 PDF 不符", "未识别"),
     "verify_placeholder": ("候选 PDF 不符", "未识别"),
     "doi_not_found_404": ("题录未定位", "未识别"),
+    "campus_not_recognized": ("校园网身份未识别（待转 CARSI/WebVPN）", "会话/网络"),
+    "a3_unconfirmed_pdf_availability": ("无 DOI 文献访问受限待复核", "会话/网络"),
     "deferred_wave5c_part2": ("长尾出版商暂缓（WebVPN 冷却停损）", "会话/网络"),
 }
 
 def norm_doi(doi: Any) -> str:
     if not doi:
         return ""
-    s = re.sub(r"^https?://(dx\.)?doi\.org/", "", str(doi).strip().lower())
-    return s.strip()
+    s = html.unescape(str(doi))
+    s = re.sub(r"[\u200b-\u200d\ufeff]", "", s).strip()
+    s = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi\s*:\s*)", "", s, flags=re.I).strip()
+    s = s.lower()
+    for _ in range(4):
+        prev = s
+        s = _DIRTY_DOI_TAIL_RE.sub("", s).strip()
+        s = re.sub(r"[.,;:'\"\\]+$", "", s).strip()
+        while s.endswith(")") and s.count(")") > s.count("("):
+            s = s[:-1].strip()
+        while s.endswith("]") and s.count("]") > s.count("["):
+            s = s[:-1].strip()
+        if s == prev:
+            break
+    if not DOI_RE.match(s):
+        return ""
+    return s
+
+def is_valid_doi(doi: Any) -> bool:
+    return bool(norm_doi(doi))
 
 def norm_title(title: Any) -> str:
     if not title:

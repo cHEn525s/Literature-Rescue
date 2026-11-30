@@ -19,15 +19,20 @@
 | `A1` | `oa_link_dead_or_no_pdf` / `pmc_antibot_pow_gate` / `not_pdf` | 流转 | `year <= 2022` → `A2`；`10.1016/` → `B1`；其余 → `B2` |
 | `A2` | `scihub_miss` / `turnstile_or_not_found` / `grey_miss` | 流转 | `10.1016/` → `B1`；其余有 DOI → `B2`（不做低收益二次灰源复捞） |
 | `A3` | `no_online_pdf_found` / `no_pdf_html_only` / `no_doi_pmid_no_online_pdf` | **终止** | `TERMINAL_NO_ONLINE_PDF`（交人工馆际互借） |
+| `A3` | `status="deferred"`（如 `a3_unconfirmed_pdf_availability` / 403 / 超时） | 保留原桶 | 留在 `A3`（`terminal=false`），待阶段 B 覆盖域按需复核，**严禁误杀为终态** |
 | `B1` | `institution_no_subscription`（API `NOT_ENTITLED`） | 流转 | `B3`（CARSI ScienceDirect 复核 1 次） |
 | `B1` | `rate_limited` / `timeout` | 原桶重试 | 冷却 60s 原桶重试 1 次 |
-| `B2` | 2 篇探针判「域名不在 EasyConnect 白名单」 | 流转 | CARSI 12 平台 → `B3`；其余 → `B4` |
-| `B2` | 2 篇探针判「校网已识别但无订购」 | **终止** | `TERMINAL_NO_SUB`（绝不浪费 CARSI/WebVPN 额度） |
-| `B2` | `site_403_cloudflare` / `cloudflare_stop_loss_skipped` | 挂起 | `CF_PENDING`（属 CARSI 平台可试 `B3`，否则移交外部验证方案） |
-| `B3` | `institution_no_subscription` | **终止** | `TERMINAL_NO_SUB`（不再流转 B4 WebVPN） |
+| `B2` | `campus_not_recognized`（页面未识别本校身份 / EasyConnect 域名未分流） | 流转 | CARSI 平台 → `B3`；其余 → `B4`（**绝不标终态**） |
+| `B2` | `institution_no_subscription`（**仅当页面明确识别出本校机构身份且仍无全文**） | **终止** | `TERMINAL_NO_SUB`（绝不浪费 CARSI/WebVPN 额度） |
+| `B2` | `site_403_cloudflare` / `cloudflare_stop_loss_skipped` / `site_403_or_challenge` | 挂起 | 属 CARSI 平台 → `B3`；其余 → `CF_PENDING`（非终态，交 `scripts/interactive_browser_runner.py` 可见浏览器人机协同） |
+| `B3` | `institution_no_subscription`（已识别本校身份仍无订购） | **终止** | `TERMINAL_NO_SUB`（不再流转 B4 WebVPN） |
+| `B3` | `site_403_cloudflare` / `site_403_or_challenge` | 挂起 | `CF_PENDING`（交可见浏览器人机协同） |
 | `B3` | `carsi_not_supported` / `carsi_session_error` | 流转 | `B4` |
 | `B4` | `webvpn_rate_limited`（`limited.png`） | 原桶冷却 | 暂停 20 分钟自动探活后原地续跑 |
 | `B4` | `institution_no_subscription` / `pdf_entry_unrecognized` / `doi_not_found_404` | **终止** | 写入最终未取得清单 |
+
+> **B2 终态硬红线**：在 `B2` 中，**仅当页面明确识别出本校机构身份且仍提示无全文时**，才允许标记 `institution_no_subscription` 终态；若未出现本校机构标识（例如客户端 VPN 按域名分流导致走普通宽带 IP），一律标 `campus_not_recognized` 流转给 `B3`/`B4`。
+> **流转作用域红线**：`ledger.py route-failures --from-bucket <B>` 严格匹配 `(uid, bucket == B)` 的最后一条事件且仅处理 `status == "failed"`；`deferred` 与尚未在 `<B>` 尝试过的条目保持原桶不动。
 
 ## 7 大标准失败归因分类（交付表统一口径）
 1. `机构无订阅`

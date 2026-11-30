@@ -59,11 +59,12 @@ lit-rescue-kit/
 │   ├── lit-rescue-execute/                 # 技能 2：阶段 A/B 双态批量执行、2 篇探针止损与防风控
 │   └── lit-rescue-deliver/                 # 技能 3：阶段 C PyMuPDF 核验、4 件套回写与双口径对账
 └── scripts/
-    ├── common.py                           # DOI/题名归一化、原始 BibTeX 无损分块、7 大失败分类
-    ├── ledger.py                           # 全局状态账本与 DAG 动态出队路由器
+    ├── common.py                           # 脏 DOI 尾部清洗、题名归一化、原始 BibTeX 无损分块、7 大失败分类
+    ├── ledger.py                           # 全局状态账本与按桶精准匹配 DAG 动态出队路由器（保护 deferred 项）
     ├── verify_pdf.py                       # PyMuPDF 严格正文质检（踢出 1 页试读/错配/整期）
-    ├── probe_network.py                    # 10 秒网络出口、客户端 VPN 与 Elsevier 真实验权诊断
+    ├── probe_network.py                    # 10 秒出口、多出版社分流识别（FULL_CAMPUS / SPLIT_TUNNEL）与 Elsevier/WebVPN 探针
     ├── webvpn_runner.py                    # 校园直连 / WebVPN 柔和节流执行器（含 2 篇探针与自动冷却）
+    ├── interactive_browser_runner.py       # 可见浏览器人机协同按社探针与慢速收割器（遇验证自动暂停，严禁绕过验证码）
     ├── deliver_reconcile.py                # 多目录 4 件套回写 + 独立 --verify-only 四等式对账
     ├── patch_scansci_p0.py                 # 一键修复底层 scansci-pdf 已知 P0 问题（支持一键回滚）
     └── setup_kit.py                        # 一键跨 Agent 自动安装与 Python 3.11+ 环境自检脚本
@@ -125,7 +126,10 @@ Copy-Item presets\university_biomedical.example.json presets\my_school.local.jso
 | **Claude Code** | 全流程规划、执行与核验 | 已内置 `.claude-plugin/plugin.json`，按标准插件加载即可 |
 | **Antigravity（AGY）** | **阶段 0 规划师 + 阶段 C 质检交付官**（需开 TUN，不建议直接挂 TUN 跑校园网下载） | 已内置 `plugin.json`，直接加载插件或软链 `skills/` 目录 |
 
-> **最佳实践（多 Agent 零切换协作）**：所有进度都落在同一工作目录的 `_state/` 账本里。你可以在宿舍开代理用 AGY / Codex 跑完阶段 A，然后**彻底退出 Clash、打开校园客户端 VPN**，切换直连的 **DSH（或纯终端 Python）** 一口气跑完阶段 B，最后由任意 Agent 执行阶段 C 纯本地对账交付！
+> **最佳实践（跨 Agent 封箱交接，零折腾切网）**：所有进度都落在 `<工作目录>/_state/` 账本里。阶段 A 结束后会自动在 `<工作目录>` 生成封箱交接单 `HANDOFF_TO_STAGE_B.md`（写好绝对工作路径、各桶计数、`setup_kit.py --check` + `probe_network.py` 10 秒体检命令和阶段 B 启动指令）。切入阶段 B 时任选其一：
+> - **方案 A（推荐）**：彻底退出 Clash/代理 → 连接校园客户端 VPN（或校园内网）→ 打开直连的 **DSH**，粘贴 `HANDOFF_TO_STAGE_B.md` 中填好 `<工作目录>` 的启动指令；
+> - **方案 B**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连接校园客户端 VPN → 留在 **Codex / 本地终端** 继续；
+> 最后由任意 Agent 执行阶段 C 纯本地对账交付！
 
 ### 4. 首次必做：一键给底层 `scansci-pdf` 打 P0 补丁（支持一键还原）
 底层 `scansci-pdf` 在国内高校环境存在 3 处高频痛点，本套件提供幂等、自动备份的补丁脚本：
@@ -148,12 +152,12 @@ python scripts/patch_scansci_p0.py --restore
 
 ## 五、分阶段实操命令手册
 
-### 1. 10 秒网络与 Elsevier 真实验权检测（阶段 B 启动前必跑）
+### 1. 10 秒网络、多出版社分流与 Elsevier 真实验权检测（阶段 B 启动前必跑）
 ```powershell
 python scripts/probe_network.py --elsevier-doi 10.1016/j.jss.2026.05.002
 ```
 - **为什么不用默认的 `scansci-pdf elsevier-check`？** 因为其内置 2020 Lancet 样本 + `HEAD` 探测在校外也会返回 200（假阳性）。本脚本直接调用 `view=FULL → main.pdf EID` 拉取真实非 OA 付费论文，只有返回多页正文（`FULL_TEXT_ENTITLED`）才算真解锁！
-- **客户端 VPN 分流提醒**：部分高校的 EasyConnect / aTrust 采用**应用层域名分流（LSP/WFP 驱动）**，`myip.ipip.net` 仍显示本地运营商 IP，但 `probe_network.py` 若输出 `FULL_TEXT_ENTITLED` 即证明学术库流量已透明走校园网出口。
+- **自动区分真·全局校园网与域名分流**：部分高校客户端 VPN（如 EasyConnect / aTrust）采用**应用层域名分流（LSP/WFP）**，导致仅白名单学术域名走校园网、其余出版商仍走普通宽带。本脚本同步检测多出版社机构识别与 WebVPN 网关连通性，自动给出 `FULL_CAMPUS` 或 `SPLIT_TUNNEL_ELSEVIER_ONLY` 结论——若为后者，跑完 `B1` 后直接转 `B3` CARSI / `B4` WebVPN 或可见浏览器人机协同，杜绝将校外页误判为无订阅。
 
 ### 2. 全局账本查看与 DAG 跨桶自动出队
 ```powershell
@@ -177,7 +181,12 @@ python scripts/webvpn_runner.py --mode campus --preset presets/my_school.local.j
 python scripts/webvpn_runner.py --mode webvpn --preset presets/my_school.local.json `
   --cookie-file <你的 instsci-cookies.json 路径> `
   --queue <工作目录>/_state/q_B4.json --staging-dir <工作目录>/_staging/B4 --out-json <工作目录>/_state/b4_results.json
+
+# Tier 2 · 可见浏览器人机协同（针对 CF_PENDING / 强防护或需手动登录站点；遇验证自动暂停由用户操作）
+python scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING `
+  --mode direct --preset presets/my_school.local.json --staging-dir <工作目录>/_staging/CF_PENDING
 ```
+> 若在受限 Agent 沙箱中运行可见浏览器遇到 Windows `WinError 5`（命名管道被拦截），请在非沙箱权限或本地普通终端中执行上述命令。
 
 ### 4. 阶段 C：PyMuPDF 复验、多目录 4 件套回写与双口径对账
 ```powershell

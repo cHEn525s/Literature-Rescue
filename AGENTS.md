@@ -7,15 +7,18 @@
 - **离线脚本 + 摘要回报**：批量抓取必须通过本地 Python 脚本执行（单条命令跑完整桶，中间 0 Token 消耗），逐条详情静默写入 `_state/*.jsonl`，终端只输出精简进度与最终 20 行统计摘要。
 - **全局状态账本唯一真相**：所有阶段共享 `_state/triage_master.json`、`_state/rescued_registry.jsonl`、`_state/attempt_log.jsonl`，多 Agent（如 AGY 负责规划/对账、DSH 或无 TUN 的 Codex 负责校园网执行）可无缝接力、随时断点续跑。
 
-## 2. 双态一次切换网络架构（零频繁切网）
-- **阶段 A（代理态：开代理、关校园 VPN）**：一次性跑完 Stage 0（清洗/补 DOI/嗅探）→ `A1`（OA/MDPI）→ `A2`（`<=2022` 灰源）→ `A3`（无 DOI LinkOut）。
-- **阶段 B（校园网态：彻底退出 Clash/TUN，连 EasyConnect 或校园内网）**：由 **DSH（直连）或无 TUN 的 Codex** 一次性跑完 `B1`（Elsevier Retrieval API）→ `B2`（校园网直连，先 2 篇探针）→ `B3`（CARSI 补位）→ `B4`（WebVPN 精简兜底）。
+## 2. 双态一次切换网络架构与跨 Agent 封箱交接（零频繁切网）
+- **阶段 A（代理态：开代理、关校园 VPN）**：一次性跑完 Stage 0（清洗脏 DOI/补 DOI/嗅探）→ `A1`（OA/MDPI）→ `A2`（`<=2022` 灰源）→ `A3`（无 DOI LinkOut）。结束后运行 `ledger.py route-failures`，并在 `<工作目录>` 生成封箱交接单 `<工作目录>/HANDOFF_TO_STAGE_B.md`（含绝对工作目录、各桶计数、`setup_kit.py --check` + `probe_network.py` 10 秒体检命令，以及填好绝对路径的阶段 B 启动指令）。
+- **切网二选一进入阶段 B（校园网态）**：
+  - **推荐（切 DSH）**：彻底退出 Clash/代理 → 连校园客户端 VPN（或校园内网）→ 在直连 **DSH** 中粘贴 `HANDOFF_TO_STAGE_B.md` 的启动指令继续；
+  - **备选（留 Codex）**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连校园客户端 VPN → 在 **Codex / 本地终端** 继续。
+- **阶段 B 执行前先分流诊断**：先运行 `scripts/probe_network.py` 区分 `FULL_CAMPUS`（按 `B1 → B2 → B3 → B4` 推进）与 `SPLIT_TUNNEL_ELSEVIER_ONLY`（跑完 `B1` 后优先直奔 `B3` CARSI / `B4` WebVPN 或可见浏览器，避免 `B2` 盲撞）。
 - **阶段 C（纯本地离线）**：PyMuPDF 严格质检 → 分发回写原目录 4 件套 → 四项硬校验自动化对账。
 
-## 3. 桶内锁死单通道 + 桶间 DAG 单向流转
+## 3. 桶内锁死单通道、双引擎分层与终态红线
 - **禁止桶内盲目溢出**：不要对未分桶清单跑 `fastest` 20 源竞速；2023–2026 新文严禁空跑灰源。
-- **终态硬拦截**：一旦确认「机构无订阅」或「无在线 PDF」，立刻标为终态，绝不再流转给后续通道白耗额度。
-- **2 篇探针止损 + 反爬合规**：单出版商前 2 篇连续 403/人机验证或无订购立即整社止损；严禁绕过 CAPTCHA/Turnstile；遇 WebVPN `limited.png` 立刻进入 20 分钟自动冷却。
+- **B2 终态硬红线**：仅当页面**明确识别出本校机构身份且仍无全文**时才允许标 `institution_no_subscription` 终态；未识别机构身份一律标 `campus_not_recognized` 路由给 `B3`/`B4`。`ledger.py route-failures` 严格按 `(uid, bucket)` 匹配且不误杀 `deferred` 待复核项。
+- **双引擎人机协同 + 反爬合规**：HTTP 快车道单出版商前 2 篇连续 403/CF 立刻止损，转 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，遇登录/人机验证自动暂停由用户手动完成，**严禁自动绕过 CAPTCHA/Turnstile**；若遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行）；遇 WebVPN `limited.png` 立刻进入 20 分钟自动冷却。
 
 ## 4. 质量与只读安全红线
 - **严禁直接修改用户原始交付目录**：原始目录仅作只读对照，产出统一写入独立工作目录。

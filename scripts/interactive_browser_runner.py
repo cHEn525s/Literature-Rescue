@@ -1,0 +1,323 @@
+"""Visible browser human-in-the-loop probe & slow harvester for Lit Rescue Kit.
+
+Designed as the Tier-2 engine after HTTP fast-lanes hit 403/Cloudflare, CARSI SSO,
+or WebVPN login gates. Strictly human-in-the-loop:
+- ALWAYS runs visible (`headless=False`) with a persistent browser profile.
+- NEVER attempts to auto-solve or bypass CAPTCHA/Turnstile/bot challenges;
+  pauses and asks the user to complete login or human verification manually.
+- Verifies every downloaded PDF via `verify_pdf.py` before recording to ledger.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import random
+import re
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+from urllib.parse import urljoin, urlparse
+
+from common import load_preset, norm_doi, safe_filename_part
+from ledger import Ledger
+from verify_pdf import verify_pdf
+
+CHALLENGE_MARKERS = (
+    "just a moment",
+    "cf-challenge",
+    "verify you are human",
+    "challenge-platform",
+    "challenges.cloudflare.com/turnstile",
+    "radware",
+    "checking your browser",
+)
+LOGIN_URL_MARKERS = ("authserver", "sso/login", "/cas/", "idp", "shibboleth", "carsi", "login")
+LOGIN_TEXT_MARKERS = ("统一身份认证", "institutional sign in", "sign in via your institution", "请选择机构")
+DEFAULT_RATE_LIMIT_MARKERS = ("limited.png", "没有权限访问该资源")
+
+
+def _now_iso() -> str:
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def detect_gate(url: str, html: str, rate_markers: tuple[str, ...] = DEFAULT_RATE_LIMIT_MARKERS) -> str:
+    """Classify current page gate: 'rate_limit' | 'challenge' | 'login' | ''."""
+    low_url = (url or "").lower()
+    head = (html or "")[:20000]
+    low = head.lower()
+    if any(m in head for m in rate_markers):
+        return "rate_limit"
+    if any(m in low for m in CHALLENGE_MARKERS):
+        return "challenge"
+    if any(m in low_url for m in LOGIN_URL_MARKERS) or any(m in low for m in LOGIN_TEXT_MARKERS):
+        return "login"
+    return ""
+
+
+def extract_pdf_urls(html: str, base_url: str, doi: str) -> list[str]:
+    """Extract likely full-text PDF URLs from a publisher article HTML page."""
+    cands: list[str] = []
+    patterns = (
+        r'name=["\']citation_pdf_url["\']\s+content=["\']([^"\']+)',
+        r'content=["\']([^"\']+)["\']\s+name=["\']citation_pdf_url["\']',
+        r'href=["\']([^"\']*(?:/article-pdf/|/doi/pdfdirect/|/doi/pdf/|/doi/epdf/|/pdfft|\.pdf(?:\?[^"\']*)?)[^"\']*)["\']',
+    )
+    for pat in patterns:
+        for raw in re.findall(pat, html or "", re.I):
+            if re.search(r"suppl|supporting|cover|issuepdf|\.js$", raw, re.I):
+                continue
+            full = urljoin(base_url, raw.replace("&amp;", "&").strip())
+            if full not in cands:
+                cands.append(full)
+    host = urlparse(base_url).netloc.lower()
+    if doi and any(k in host for k in ("sagepub", "liebertpub", "thieme", "tandfonline", "ascopubs", "rsna", "wiley")):
+        for p in (f"https://{host}/doi/pdfdirect/{doi}?download=true", f"https://{host}/doi/pdf/{doi}"):
+            if p not in cands:
+                cands.append(p)
+    return cands[:4]
+
+
+def save_verified_pdf(content: bytes, out_dir: Path, rec: dict[str, Any]) -> tuple[bool, int, str, str, str, str]:
+    if not content or content[:5] != b"%PDF-" or len(content) < 10240:
+        return False, 0, "", "", "", "not_pdf"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = safe_filename_part(rec.get("doi") or rec.get("cite_key") or "paper")
+    fp = out_dir / f"{rec['uid']}_{stem}.pdf"
+    fp.write_bytes(content)
+    ok, pg, vm, vn, rej = verify_pdf(fp, rec)
+    if ok:
+        return True, pg, vm, vn, str(fp), ""
+    fp.unlink(missing_ok=True)
+    return False, 0, "", "", "", f"verify_rejected:{rej}"
+
+
+def build_url_converter(mode: str, webvpn_base: str):
+    base = (webvpn_base or "").strip().rstrip("/")
+    if mode != "webvpn" or not base:
+        return lambda u: u
+    from scansci_pdf.sources import vpnsci
+    return lambda u: u if u.startswith(base) else (base + u if u.startswith("/") else vpnsci.convert_url(u, base))
+
+
+def launch_visible_context(profile_dir: Path, config: dict[str, Any] | None = None):
+    """Launch visible persistent browser via scansci_pdf.browser_backend with sandbox guidance."""
+    from scansci_pdf.browser_backend import launch_persistent_context
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        return launch_persistent_context(
+            str(profile_dir),
+            headless=False,
+            accept_downloads=True,
+            args=["--disable-features=CrossOriginOpenerPolicy"],
+            config=config,
+        )
+    except PermissionError as exc:
+        raise RuntimeError(
+            f"Browser launch blocked by OS/Agent sandbox ({exc}). "
+            "On Windows, restricted sandboxes often raise WinError 5 on Chromium pipes. "
+            "Re-run this command outside the sandbox (BypassSandbox / local terminal)."
+        ) from exc
+    except Exception as exc:
+        if "winerror 5" in str(exc).lower() or "access is denied" in str(exc).lower():
+            raise RuntimeError(
+                f"Browser launch hit Windows sandbox WinError 5 ({exc}). "
+                "Re-run this script outside the sandbox or in a regular local terminal."
+            ) from exc
+        raise
+
+
+def pause_for_human(reason: str, url: str) -> str:
+    """Pause and wait for the user to manually complete login/verification in the visible browser."""
+    print(f"\n[HUMAN ACTION REQUIRED] {reason}", flush=True)
+    print(f"  Current URL: {url}", flush=True)
+    print("  Please complete login / verification manually in the visible browser window.", flush=True)
+    ans = input("  Press [Enter] once ready, [s] to skip/defer this paper, or [n] if confirmed no-subscription: ").strip().lower()
+    return ans
+
+
+def fetch_paper_via_page(
+    page: Any,
+    rec: dict[str, Any],
+    staging_pub_dir: Path,
+    convert_url,
+    rate_markers: tuple[str, ...],
+    cooldown_sec: int,
+    interactive_probe: bool = False,
+) -> dict[str, Any]:
+    """Open paper landing page in visible browser, pause on gates, and download/verify PDF."""
+    doi = norm_doi(rec.get("doi"))
+    target = rec.get("canon_url") or rec.get("url") or (f"https://doi.org/{doi}" if doi else "")
+    if not target:
+        return {"status": "failed", "fail_stage": "no_online_pdf_found", "fail_reason": "Missing DOI and URL"}
+    page.goto(convert_url(target), wait_until="domcontentloaded", timeout=45000)
+    time.sleep(1.5)
+    for _ in range(3):
+        html = page.content()
+        gate = detect_gate(page.url, html, rate_markers)
+        if gate == "rate_limit":
+            print(f"[COOLDOWN] WebVPN rate limit detected; sleeping {cooldown_sec // 60} min...", flush=True)
+            time.sleep(cooldown_sec)
+            page.reload(wait_until="domcontentloaded", timeout=45000)
+            continue
+        if gate in ("challenge", "login"):
+            act = pause_for_human(f"Detected {gate} gate for {rec['uid']} ({doi or rec.get('title','')[:40]})", page.url)
+            if act == "n":
+                return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "User confirmed no subscription"}
+            if act == "s":
+                return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"User deferred at {gate}"}
+            time.sleep(1.0)
+            continue
+        break
+    else:
+        return {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": "Gate still active after retries"}
+
+    cands = extract_pdf_urls(page.content(), page.url, doi)
+    for pu in cands:
+        try:
+            resp = page.request.get(convert_url(pu), timeout=35000)
+            ok, pg, vm, vn, fp, err = save_verified_pdf(resp.body(), staging_pub_dir, rec)
+            if ok:
+                return {"status": "success", "staging_pdf": fp, "source_url": pu, "pages": pg, "verify_method": vm, "version_note": vn}
+        except Exception:
+            continue
+    if interactive_probe:
+        act = input(
+            f"  [PROBE {rec['uid']}] Auto PDF extract missed. Confirm: [n]o-sub (institution shown) / [c]ampus-not-recognized / [Enter] defer: "
+        ).strip().lower()
+        if act == "n":
+            return {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": "Human probe confirmed no subscription"}
+        if act == "c":
+            return {"status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": "Human probe confirmed campus identity not recognized"}
+    return {"status": "deferred", "fail_stage": "pdf_entry_unrecognized", "fail_reason": f"No verified PDF from {len(cands)} candidate(s)"}
+
+
+def _record_outcome(led: Ledger | None, bucket: str, mode: str, rec: dict[str, Any], res: dict[str, Any]) -> None:
+    ts = _now_iso()
+    if not led:
+        return
+    if res["status"] == "success":
+        led.record_rescue({
+            "uid": rec["uid"], "doi": norm_doi(rec.get("doi")), "title": rec.get("title", ""),
+            "group": rec.get("group", ""), "cite_key": rec.get("cite_key", ""),
+            "bucket": bucket, "wave": bucket, "source": f"InteractiveBrowser({mode})",
+            "staging_pdf": res["staging_pdf"], "pdf_path": res["staging_pdf"],
+            "source_url": res.get("source_url", ""), "pages": res["pages"],
+            "verify_method": res["verify_method"], "version_note": res["version_note"], "ts": ts,
+        })
+    led.record_attempt({
+        "uid": rec["uid"], "cite_key": rec.get("cite_key", ""), "doi": norm_doi(rec.get("doi")),
+        "bucket": bucket, "wave": bucket, "channel": f"interactive_browser_{mode}",
+        "status": res["status"], "fail_stage": res.get("fail_stage", ""),
+        "fail_reason": res.get("fail_reason", ""), "pages": res.get("pages", 0), "ts": ts,
+    })
+
+
+def load_queue(args: argparse.Namespace, led: Ledger | None) -> list[dict[str, Any]]:
+    if args.queue:
+        recs = json.loads(Path(args.queue).read_text(encoding="utf-8"))
+    elif led:
+        recs = led.next_queue(args.bucket)
+    else:
+        raise ValueError("Provide either --queue or --state-dir")
+    if args.publisher:
+        want = args.publisher.strip().lower()
+        recs = [r for r in recs if (r.get("publisher") or "Other").strip().lower() == want]
+    return recs
+
+
+def group_by_publisher(recs: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    by_pub: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in recs:
+        by_pub[r.get("publisher") or "Other"].append(r)
+    return dict(sorted(by_pub.items(), key=lambda kv: (-len(kv[1]), kv[0])))
+
+
+def run_interactive(args: argparse.Namespace) -> dict[str, Any]:
+    preset = load_preset(args.preset) if args.preset else {}
+    net = preset.get("network", {})
+    rate_markers = tuple(net.get("webvpn_rate_limit_markers", DEFAULT_RATE_LIMIT_MARKERS))
+    webvpn_base = (args.webvpn_base or net.get("webvpn_base_url", "")).strip().rstrip("/")
+    cooldown_sec = int(net.get("webvpn_cooldown_check_sec", 1200))
+    led = Ledger(args.state_dir) if args.state_dir else None
+    done_uids = led.rescued_uids() if led else set()
+    recs = [r for r in load_queue(args, led) if r.get("uid") not in done_uids]
+    grouped = group_by_publisher(recs)
+
+    if args.dry_run:
+        return {"dry_run": True, "bucket": args.bucket, "mode": args.mode, "total": len(recs),
+                "publishers": {k: len(v) for k, v in grouped.items()}}
+
+    from scansci_pdf.config import load_config
+    cfg = load_config()
+    convert_url = build_url_converter(args.mode, webvpn_base)
+    profile_dir = Path(args.profile_dir) if args.profile_dir else (
+        Path(args.state_dir).parent / "_browser_profile" if args.state_dir else Path.home() / ".scansci-pdf" / "interactive-profile"
+    )
+    stats = {"ok": 0, "failed": 0, "deferred": 0}
+    ctx = launch_visible_context(profile_dir, config=cfg)
+    try:
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        for pub, pub_recs in grouped.items():
+            pub_dir = Path(args.staging_dir) / safe_filename_part(pub)
+            print(f"\n=== Publisher: {pub} ({len(pub_recs)} papers) ===", flush=True)
+            probe_n = min(args.probe_count, len(pub_recs))
+            for rec in pub_recs[:probe_n]:
+                res = fetch_paper_via_page(page, rec, pub_dir, convert_url, rate_markers, cooldown_sec, interactive_probe=True)
+                _record_outcome(led, args.bucket, args.mode, rec, res)
+                stats["ok" if res["status"] == "success" else res["status"]] += 1
+                time.sleep(random.uniform(args.delay_min, args.delay_max))
+            rest = pub_recs[probe_n:]
+            if not rest or args.probe_only:
+                continue
+            dec = input(
+                f"  [{pub}] Probe done ({probe_n}/{len(pub_recs)}). Remaining {len(rest)}: "
+                "[c]ontinue harvest / [n]o-sub (close publisher) / [r]oute campus_not_recognized / [d]efer: "
+            ).strip().lower()
+            if dec == "n":
+                for rec in rest:
+                    _record_outcome(led, args.bucket, args.mode, rec, {"status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": f"{pub} human probe confirmed no subscription"})
+                    stats["failed"] += 1
+            elif dec == "r":
+                for rec in rest:
+                    _record_outcome(led, args.bucket, args.mode, rec, {"status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": f"{pub} human probe: campus not recognized"})
+                    stats["failed"] += 1
+            elif dec == "c":
+                for rec in rest:
+                    res = fetch_paper_via_page(page, rec, pub_dir, convert_url, rate_markers, cooldown_sec, interactive_probe=False)
+                    _record_outcome(led, args.bucket, args.mode, rec, res)
+                    stats["ok" if res["status"] == "success" else res["status"]] += 1
+                    time.sleep(random.uniform(args.delay_min, args.delay_max))
+            else:
+                for rec in rest:
+                    _record_outcome(led, args.bucket, args.mode, rec, {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"{pub} human probe deferred"})
+                    stats["deferred"] += 1
+    finally:
+        ctx.close()
+    return {"bucket": args.bucket, "mode": args.mode, **stats}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Visible browser human-in-the-loop probe & slow harvester.")
+    ap.add_argument("--state-dir", default="", help="Workspace _state/ directory (reads queue & writes ledger)")
+    ap.add_argument("--queue", default="", help="Optional explicit JSON queue file")
+    ap.add_argument("--bucket", default="CF_PENDING", help="Target bucket name (e.g., CF_PENDING, B3, B4)")
+    ap.add_argument("--mode", choices=("direct", "webvpn"), default="direct")
+    ap.add_argument("--staging-dir", required=True, help="Staging directory for verified PDFs")
+    ap.add_argument("--publisher", default="", help="Filter to a single publisher name")
+    ap.add_argument("--preset", default="", help="Optional local preset JSON (e.g., presets/my_school.local.json)")
+    ap.add_argument("--webvpn-base", default="", help="Optional WebVPN gateway base URL")
+    ap.add_argument("--profile-dir", default="", help="Persistent browser profile directory")
+    ap.add_argument("--probe-count", type=int, default=2, help="Probe papers per publisher before confirmation")
+    ap.add_argument("--delay-min", type=float, default=4.5)
+    ap.add_argument("--delay-max", type=float, default=8.0)
+    ap.add_argument("--probe-only", action="store_true", help="Only run probe papers per publisher")
+    ap.add_argument("--dry-run", action="store_true", help="Inspect queue & publisher grouping without launching browser")
+    print(json.dumps(run_interactive(ap.parse_args()), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

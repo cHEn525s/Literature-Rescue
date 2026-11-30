@@ -11,9 +11,19 @@
 > **为什么一定要彻底退出 Clash TUN？**
 > Python 抓取库与 `scansci-pdf` 默认 `trust_env = False`（自动忽略系统代理），但 **TUN 模式工作在系统虚拟网卡层**，会劫持所有直连流量并与深信服 EasyConnect 虚拟网卡路由打架。
 > - 如果必须开着 TUN 临时用一下 WebVPN/CARSI，在代理规则最顶部加 3 条永久直连即可：`DOMAIN-SUFFIX,<你的学校域名>.edu.cn,DIRECT`、`DOMAIN-SUFFIX,carsi.edu.cn,DIRECT`、`DOMAIN-SUFFIX,cnpereading.com,DIRECT`。
-> - 深信服 EasyConnect 常采用**应用层域名分流（LSP/WFP 驱动）**：`route print` 和 `myip.ipip.net` 仍显示运营商 IP，但白名单学术域名（如 `api.elsevier.com`）已透明走校园网出口。**务必用 `scripts/probe_network.py` 实测真实付费 DOI 全文页数，不要只看 IP。**
+> - 深信服 EasyConnect 等客户端 VPN 常采用**应用层域名分流（LSP/WFP 驱动）**：`route print` 和 `myip.ipip.net` 仍显示运营商 IP，白名单学术域名（如 `api.elsevier.com`）走校园网，而**非白名单出版商仍走普通宽带出口**。
+> - **务必先运行 `scripts/probe_network.py` 区分 `FULL_CAMPUS` 与 `SPLIT_TUNNEL_ELSEVIER_ONLY`**：仅 Elsevier 命中分流时，跑完 `B1` 后优先直奔 `B3` CARSI / `B4` WebVPN 或可见浏览器人机协同，切勿把非白名单出版商的校外访问误判为 `institution_no_subscription`！
 
-## 二、6 大文献通道速查（避免选错车道）
+## 二、双引擎分层策略（HTTP 快车道 → 可见浏览器人机协同）
+
+| 层级 | 引擎与脚本 | 适用场景 | 熔断与切换条件 |
+|---|---|---|---|
+| **Tier 1 · HTTP 快车道** | `elsevier_api`、`webvpn_runner.py`、纯 HTTP 批量脚本 | OA/MDPI、灰源、Elsevier API、无强验证直连社、已持票据的 WebVPN | 单出版商前 2 篇连续 403/CF/Turnstile 或登录跳转 → 立即熔断转 Tier 2 |
+| **Tier 2 · 可见浏览器人机协同** | `scripts/interactive_browser_runner.py`（复用 `scansci_pdf.browser_backend`，默认 `patchright` + `channel="chrome"` + `headless=False` + 持久化 Profile） | `CF_PENDING` 强防护出版商、CARSI 联邦登录、WebVPN 交互式验证与按社人工探针 | 遇登录页或人机验证框**自动暂停，由用户亲自在可见窗口完成操作（严禁自动绕过验证码）**；确认有订购后同窗口慢速收割（4.5–8s/篇），确认无订购立即整社结案 |
+
+> **Windows 沙箱 `WinError 5` 放行提示**：部分 Agent（如 DSH / Codex / AGY）在受限工作区沙箱内启动 Chromium/Patchright 驱动管道会触发 `PermissionError: [WinError 5] Access is denied`。遇到该错误时，请以非沙箱权限（`BypassSandbox`）或直接在本地终端启动 `interactive_browser_runner.py`。
+
+## 三、6 大文献通道速查（避免选错车道）
 
 1. **出版商官方 API**
    - **Elsevier Retrieval API**（`10.1016/`）：需免费 API Key + 校园网/EasyConnect 出口；拉取 `FULL XML → main.pdf EID`，**1–2s/篇、零浏览器**。
@@ -24,7 +34,7 @@
 5. **机构网络 / 浏览器**：校园网/EasyConnect 直连 > CARSI > WebVPN（仅做最后兜底）。
 6. **灰源（仅 `<=2022`）**：Sci-Hub 活镜像（`.vg/.st/.al/.ee`）+ LibGen（先拿首页 Cookie + `booksdl` 3 次重试）。
 
-## 三、降低 85%–95% Agent Token 消耗的 3 条铁律
+## 四、降低 85%–95% Agent Token 消耗的 3 条铁律
 1. **≥20 篇严禁循环调 MCP `scansci_pdf_download`**，改用单次 Shell 命令运行本地批跑脚本。
 2. **静默落盘 + 20 行摘要**：逐篇明细全部写入 `_state/*.jsonl`，对话上下文只读汇总计数。
 3. **锁死单桶车道**：禁止对未分桶大清单开 `download_strategy=fastest`；关闭死镜像与无用 Tor。
