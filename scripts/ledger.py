@@ -9,12 +9,15 @@ Manages three files under a workspace `_state/` directory:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 from typing import Any
 
 from common import norm_doi
+
+INSTITUTIONAL_BUCKETS = frozenset({"B1", "B2", "B3", "B4", "CF_PENDING"})
 
 TERMINAL_STAGES = frozenset({
     "no_online_pdf_found", "no_pdf_html_only", "no_doi_pmid_no_online_pdf",
@@ -39,6 +42,23 @@ def _append_jsonl(path: Path, row: dict[str, Any]) -> None:
 def prefix_of(doi: str) -> str:
     d = norm_doi(doi)
     return d.split("/", 1)[0] if "/" in d else ""
+
+def interleave_by_publisher(recs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Round-robin interleave records across publishers to avoid consecutive same-host bursts."""
+    buckets: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
+    for r in recs:
+        buckets[r.get("publisher") or "Other"].append(r)
+    order = sorted(buckets.keys(), key=lambda k: (-len(buckets[k]), k))
+    out: list[dict[str, Any]] = []
+    while True:
+        progressed = False
+        for k in order:
+            if buckets[k]:
+                out.append(buckets[k].popleft())
+                progressed = True
+        if not progressed:
+            break
+    return out
 
 def assign_initial_bucket(rec: dict[str, Any]) -> str:
     doi = norm_doi(rec.get("doi"))
@@ -112,6 +132,24 @@ class Ledger:
     def record_attempt(self, row: dict[str, Any]) -> None:
         _append_jsonl(self.attempts_path, row)
 
+    def today_institutional_usage(self, today_str: str = "") -> dict[str, Any]:
+        """Count today's rescued institutional PDFs (excludes OA A1 & grey A2) globally and per publisher."""
+        day = today_str or datetime.datetime.now().astimezone().date().isoformat()
+        pub_by_uid: dict[str, str] = {}
+        if self.master_path.exists():
+            for r in self.load_master():
+                pub_by_uid[r["uid"]] = r.get("publisher") or "Other"
+        total = 0
+        by_pub: Counter[str] = Counter()
+        for row in _read_jsonl(self.rescued_path):
+            b = row.get("bucket") or row.get("wave") or ""
+            ts = str(row.get("ts") or "")
+            if b in INSTITUTIONAL_BUCKETS and ts.startswith(day):
+                total += 1
+                pub = row.get("publisher") or pub_by_uid.get(row.get("uid", ""), "Other")
+                by_pub[pub] += 1
+        return {"date": day, "total_rescued": total, "by_publisher": dict(by_pub)}
+
     def next_queue(self, bucket: str) -> list[dict[str, Any]]:
         done = self.rescued_uids()
         out = []
@@ -175,7 +213,10 @@ def main() -> None:
                 by_b[f"TERM:{r.get('current_bucket', '?')}"] += 1
             else:
                 by_b[r.get("current_bucket") or assign_initial_bucket(r)] += 1
-        print(json.dumps({"total": len(items), "rescued": len(done), "buckets": dict(by_b)}, ensure_ascii=False, indent=2))
+        print(json.dumps({
+            "total": len(items), "rescued": len(done), "buckets": dict(by_b),
+            "today_institutional": led.today_institutional_usage(),
+        }, ensure_ascii=False, indent=2))
     elif args.cmd == "next-queue":
         q = led.next_queue(args.bucket)
         if args.out:

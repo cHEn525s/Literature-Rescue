@@ -13,16 +13,58 @@
       "limited.png",
       "没有权限访问该资源"
     ],
-    "webvpn_delay_min_sec": 5.5,
-    "webvpn_delay_max_sec": 9.0,
-    "webvpn_batch_breather_every": 38,
-    "webvpn_batch_breather_sec": 240,
-    "webvpn_cooldown_check_sec": 1200,
+    "webvpn_delay_min_sec": 15.0,
+    "webvpn_delay_max_sec": 28.0,
+    "webvpn_batch_breather_every": 15,
+    "webvpn_batch_breather_sec": 300,
+    "webvpn_cooldown_check_sec": 1800,
     "tun_direct_domains": [
       "example.edu.cn",
       "carsi.edu.cn",
       "cnpereading.com"
     ]
+  },
+  "pacing": {
+    "profile": "gentle_250_per_day",
+    "daily_institutional_cap": 250,
+    "max_per_publisher_per_day": 45,
+    "max_per_run": 60,
+    "b1_elsevier": {
+      "workers": 1,
+      "delay_min_sec": 4.0,
+      "delay_max_sec": 8.0,
+      "breather_every": 30,
+      "breather_sec": 150
+    },
+    "b2_campus_direct": {
+      "delay_min_sec": 8.0,
+      "delay_max_sec": 16.0,
+      "min_host_interval_sec": 35.0,
+      "breather_every": 20,
+      "breather_sec": 240
+    },
+    "b3_carsi": {
+      "delay_min_sec": 12.0,
+      "delay_max_sec": 22.0,
+      "min_host_interval_sec": 45.0,
+      "breather_every": 15,
+      "breather_sec": 300
+    },
+    "b4_webvpn": {
+      "delay_min_sec": 15.0,
+      "delay_max_sec": 28.0,
+      "min_host_interval_sec": 55.0,
+      "breather_every": 15,
+      "breather_sec": 300,
+      "cooldown_sec": 1800
+    },
+    "interactive_browser": {
+      "delay_min_sec": 12.0,
+      "delay_max_sec": 25.0,
+      "min_host_interval_sec": 40.0,
+      "breather_every": 15,
+      "breather_sec": 180
+    }
   },
   "channels": {
     "scihub_active_mirrors": [

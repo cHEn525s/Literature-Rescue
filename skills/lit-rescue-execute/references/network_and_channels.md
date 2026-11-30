@@ -5,8 +5,12 @@
 | 角色 / 阶段 | 推荐 Agent | 网络状态 | 核心任务 |
 |---|---|---|---|
 | **阶段 0 / 阶段 A** | AGY / Codex / DSH | 开代理（Clash），关校园 VPN | 嗅探分桶、OA/MDPI 直链、`<=2022` 灰源、无 DOI 反查 |
-| **阶段 B（核心）** | **DSH（直连）** / **无 TUN Codex** | **彻底退出 Clash/TUN** + 连 **EasyConnect**（或校园网） | Elsevier Retrieval API、EasyConnect 应用层校网直连、CARSI、WebVPN 兜底 |
+| **阶段 B · 场景 1（真·校园内网）** | **DSH（直连）** / **无 TUN Codex** | **彻底关 Clash/代理，且不开 EasyConnect**（图书馆/实验室/教学楼内网） | `probe_network.py` 判 `FULL_CAMPUS` → `B1` + **`B2` 多社轮转直连**（主力，几乎不碰 WebVPN）→ `CF_PENDING` 可见浏览器 |
+| **阶段 B · 场景 2（宿舍 EasyConnect）** | **DSH（直连）** / **无 TUN Codex** | 彻底退出 Clash（或关 TUN）+ 连 **EasyConnect** | `probe_network.py` 判 `SPLIT_TUNNEL_ELSEVIER_ONLY` → `B1` → 跳过 `B2` 盲撞 → `B3` CARSI / `B4` WebVPN 轮转 / 可见浏览器 |
 | **阶段 C（收尾）** | 任意 Agent | 纯本地离线（不挑网络） | PyMuPDF 核验、原目录 4 件套回写、双口径对账 |
+
+> **柔和防风控与配额规范（面向机构渠道 200–300 篇/天）**：
+> 无论校园内网直连还是宿舍 WebVPN，都禁止对单一出版社连续高频扫库！所有机构执行器默认从 `presets/*.json` 的 `pacing` 段读取柔和策略：**多出版商轮转交错（Round-Robin）+ 单社最小冷却（35–55s）+ 全机构日上限 `250` 篇 + 单社日上限 `45` 篇 + 单轮上限 `60` 篇**（`A1` OA 与 `A2` 灰源不计入机构配额），特别用于保护校园内网真实出口 IP 与学号免受图书馆异常下载预警。
 
 > **为什么一定要彻底退出 Clash TUN？**
 > Python 抓取库与 `scansci-pdf` 默认 `trust_env = False`（自动忽略系统代理），但 **TUN 模式工作在系统虚拟网卡层**，会劫持所有直连流量并与深信服 EasyConnect 虚拟网卡路由打架。

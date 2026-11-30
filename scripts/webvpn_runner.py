@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from common import load_preset, norm_doi, safe_filename_part
-from ledger import Ledger
+from ledger import Ledger, interleave_by_publisher
 from verify_pdf import verify_pdf
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -123,6 +123,7 @@ def _record_ledger(led: Ledger | None, bucket: str, mode: str, rec: dict[str, An
         led.record_rescue({
             "uid": rec["uid"], "doi": norm_doi(rec.get("doi")), "title": rec.get("title", ""),
             "group": rec.get("group", ""), "cite_key": rec.get("cite_key", ""),
+            "publisher": rec.get("publisher") or "Other",
             "bucket": bucket, "wave": bucket, "source": f"WebVPNRunner({mode})",
             "staging_pdf": row["staging_pdf"], "pdf_path": row["staging_pdf"],
             "pages": row["pages"], "verify_method": row["verify_method"],
@@ -135,96 +136,149 @@ def _record_ledger(led: Ledger | None, bucket: str, mode: str, rec: dict[str, An
         "fail_reason": row.get("fail_reason", ""), "pages": row.get("pages", 0), "ts": row["ts"],
     })
 
+def _resolve_pacing(args: argparse.Namespace, preset: dict[str, Any]) -> dict[str, Any]:
+    net = preset.get("network", {})
+    pacing = preset.get("pacing", {})
+    lane = pacing.get("b4_webvpn" if args.mode == "webvpn" else "b2_campus_direct", {})
+    dmin_def = lane.get("delay_min_sec", net.get("webvpn_delay_min_sec", 15.0) if args.mode == "webvpn" else 8.0)
+    dmax_def = lane.get("delay_max_sec", net.get("webvpn_delay_max_sec", 28.0) if args.mode == "webvpn" else 16.0)
+    return {
+        "dmin": float(args.delay_min if args.delay_min is not None else dmin_def),
+        "dmax": float(args.delay_max if args.delay_max is not None else dmax_def),
+        "min_host": float(args.min_host_interval if args.min_host_interval is not None else lane.get("min_host_interval_sec", 55.0 if args.mode == "webvpn" else 35.0)),
+        "breather_n": max(1, int(args.breather_every if args.breather_every is not None else lane.get("breather_every", 15 if args.mode == "webvpn" else 20))),
+        "breather_sec": int(args.breather_sec if args.breather_sec is not None else lane.get("breather_sec", 300 if args.mode == "webvpn" else 240)),
+        "cooldown_sec": int(lane.get("cooldown_sec", net.get("webvpn_cooldown_check_sec", 1800))),
+        "daily_cap": int(args.daily_cap if args.daily_cap is not None else pacing.get("daily_institutional_cap", 250)),
+        "pub_cap": int(args.max_per_publisher_day if args.max_per_publisher_day is not None else pacing.get("max_per_publisher_per_day", 45)),
+        "run_cap": int(args.max_per_run if args.max_per_run is not None else pacing.get("max_per_run", 60)),
+    }
+
 def run_queue(args: argparse.Namespace) -> None:
-    preset = load_preset(args.preset) if args.preset else {}
+    preset = load_preset(args.preset) if args.preset and Path(args.preset).is_file() else {}
     inst_markers = _preset_inst_markers(preset)
     net = preset.get("network", {})
     markers = net.get("webvpn_rate_limit_markers", ["limited.png", "没有权限访问该资源"])
     base = (args.webvpn_base or net.get("webvpn_base_url", "")).rstrip("/")
-    dmin = args.delay_min if args.delay_min is not None else (net.get("webvpn_delay_min_sec", 5.5) if args.mode == "webvpn" else 2.5)
-    dmax = args.delay_max if args.delay_max is not None else (net.get("webvpn_delay_max_sec", 9.0) if args.mode == "webvpn" else 4.5)
-    breather_n = max(1, int(net.get("webvpn_batch_breather_every", 38)))
-    breather_sec = int(net.get("webvpn_batch_breather_sec", 240))
-    cooldown_sec = int(net.get("webvpn_cooldown_check_sec", 1200))
+    p = _resolve_pacing(args, preset)
+    dmin, dmax = p["dmin"], max(p["dmin"], p["dmax"])
+
+    bucket = args.bucket or ("B4" if args.mode == "webvpn" else "B2")
+    led = Ledger(args.state_dir) if args.state_dir else None
+    queue = json.loads(Path(args.queue).read_text(encoding="utf-8")) if args.queue else (led.next_queue(bucket) if led else [])
+    out_json = Path(args.out_json) if args.out_json else None
+    done = {r["uid"]: r for r in json.loads(out_json.read_text(encoding="utf-8"))} if (out_json and out_json.exists()) else {}
+    rescued = led.rescued_uids() if led else set()
+    usage = led.today_institutional_usage() if led else {"total_rescued": 0, "by_publisher": {}}
+    today_total = int(usage["total_rescued"])
+    today_pub = defaultdict(int, usage["by_publisher"])
+
+    pending = [r for r in queue if r["uid"] not in done and r["uid"] not in rescued and norm_doi(r.get("doi")) and r["uid"] == r.get("canonical_uid", r["uid"])]
+    schedule = pending if args.no_interleave else interleave_by_publisher(pending)
+    if args.dry_run:
+        print(json.dumps({
+            "dry_run": True, "mode": args.mode, "bucket": bucket, "pending": len(schedule),
+            "interleaved_preview": [(r["uid"], r.get("publisher") or "Other") for r in schedule[:10]],
+            "today_usage": usage, "pacing": p,
+        }, ensure_ascii=False, indent=2))
+        return
 
     convert = (lambda u: u)
     if args.mode == "webvpn":
         from scansci_pdf.sources import vpnsci
         convert = lambda u: u if u.startswith(base) else (base + u if u.startswith("/") else vpnsci.convert_url(u, base))
 
-    bucket = args.bucket or ("B4" if args.mode == "webvpn" else "B2")
-    led = Ledger(args.state_dir) if args.state_dir else None
     sess = build_session(args.mode, args.cookie_file)
-    queue = json.loads(Path(args.queue).read_text(encoding="utf-8")) if args.queue else (led.next_queue(bucket) if led else [])
-    out_json = Path(args.out_json) if args.out_json else None
-    done = {r["uid"]: r for r in json.loads(out_json.read_text(encoding="utf-8"))} if (out_json and out_json.exists()) else {}
-    rescued = led.rescued_uids() if led else set()
-    by_pub: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for rec in queue:
-        by_pub[rec.get("publisher") or "Other"].append(rec)
+    pub_counts = defaultdict(int)
+    for r in schedule:
+        pub_counts[r.get("publisher") or "Other"] += 1
+    pub_st: dict[str, dict[str, Any]] = defaultdict(lambda: {"tried": 0, "cf": 0, "nosub": 0, "unrec": 0, "ok": 0, "backoff": False})
+    last_pub_at: dict[str, float] = {}
+    req_count, next_breather_at, run_ok = 0, p["breather_n"], 0
+    quota_stopped = False
 
-    req_count, next_breather_at = 0, breather_n
-    for pub, recs in by_pub.items():
-        tried, cf_hits, nosub_hits, unrec_hits = 0, 0, 0, 0
-        for rec in recs:
-            uid, doi = rec["uid"], norm_doi(rec.get("doi"))
-            if uid in done or uid in rescued or not doi:
-                continue
-            ts = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-            if len(recs) >= 3 and tried == 2 and (cf_hits == 2 or nosub_hits == 2 or unrec_hits == 2):
-                stage = "cloudflare_stop_loss_skipped" if cf_hits == 2 else ("institution_no_subscription" if nosub_hits == 2 else "campus_not_recognized")
-                done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": stage, "fail_reason": f"{pub} 2-paper probe stop-loss", "ts": ts}
-                _record_ledger(led, bucket, args.mode, rec, done[uid])
-                continue
-            landing = rec.get("canon_url") or resolve_landing(doi)
-            while True:
-                r = sess.get(convert(landing), timeout=(12, 30), allow_redirects=True)
-                req_count += 1
-                if args.mode == "webvpn" and is_cas_redirect(r):
-                    print("[AUTH EXPIRED] Re-run scansci-pdf login --login-type webvpn", flush=True)
-                    sys.exit(3)
-                if args.mode == "webvpn" and is_rate_limited(r, markers):
-                    print(f"[COOLDOWN] Rate limited; sleeping {cooldown_sec // 60} min...", flush=True)
-                    time.sleep(cooldown_sec)
-                    continue
-                break
-            tried += 1
-            if is_cf_or_403(r):
-                cf_hits += 1
-                done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "site_403_or_challenge", "fail_reason": f"HTTP {r.status_code}", "ts": ts}
-            else:
-                saved = False
-                for pu in extract_pdf_candidates(r.text, landing, doi)[:2]:
-                    time.sleep(random.uniform(dmin, dmax))
-                    pr = sess.get(convert(pu), timeout=(12, 35), allow_redirects=True)
-                    req_count += 1
-                    ok, pg, vm, vn, fp, err = save_and_verify(pr.content, Path(args.staging_dir) / pub, rec)
-                    if ok:
-                        done[uid] = {"uid": uid, "doi": doi, "status": "success", "staging_pdf": fp, "pages": pg, "verify_method": vm, "version_note": vn, "ts": ts}
-                        saved = True
-                        break
-                if not saved:
-                    if args.mode == "campus" and not has_institution_identity(r.text, inst_markers):
-                        unrec_hits += 1
-                        done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": f"Institution not recognized ({r.status_code})", "ts": ts}
-                    else:
-                        nosub_hits += 1
-                        done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": f"No verified PDF ({r.status_code})", "ts": ts}
+    for rec in schedule:
+        pub = rec.get("publisher") or "Other"
+        uid, doi = rec["uid"], norm_doi(rec.get("doi"))
+        if today_total >= p["daily_cap"] or run_ok >= p["run_cap"]:
+            quota_stopped = True
+            print(f"[QUOTA STOP] Reached gentle cap (run_ok={run_ok}/{p['run_cap']}, today={today_total}/{p['daily_cap']}); pausing cleanly.", flush=True)
+            break
+        if today_pub[pub] >= p["pub_cap"] or pub_st[pub]["backoff"]:
+            continue
+        ts = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        st = pub_st[pub]
+        if pub_counts[pub] >= 3 and st["tried"] == 2 and (st["cf"] == 2 or st["nosub"] == 2 or st["unrec"] == 2):
+            stage = "cloudflare_stop_loss_skipped" if st["cf"] == 2 else ("institution_no_subscription" if st["nosub"] == 2 else "campus_not_recognized")
+            done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": stage, "fail_reason": f"{pub} 2-paper probe stop-loss", "ts": ts}
             _record_ledger(led, bucket, args.mode, rec, done[uid])
-            if out_json:
-                out_json.parent.mkdir(parents=True, exist_ok=True)
-                out_json.write_text(json.dumps(list(done.values()), ensure_ascii=False, indent=2), encoding="utf-8")
-            if args.mode == "webvpn" and req_count >= next_breather_at:
-                while req_count >= next_breather_at:
-                    next_breather_at += breather_n
-                print(f"[BREATHER] {req_count} requests reached; pausing {breather_sec}s...", flush=True)
-                time.sleep(breather_sec)
+            continue
+        if pub in last_pub_at and p["min_host"] > 0:
+            wait = p["min_host"] - (time.monotonic() - last_pub_at[pub])
+            if wait > 0:
+                time.sleep(wait)
+        landing = rec.get("canon_url") or resolve_landing(doi)
+        while True:
+            r = sess.get(convert(landing), timeout=(12, 30), allow_redirects=True)
+            req_count += 1
+            last_pub_at[pub] = time.monotonic()
+            if args.mode == "webvpn" and is_cas_redirect(r):
+                print("[AUTH EXPIRED] Re-run scansci-pdf login --login-type webvpn", flush=True)
+                sys.exit(3)
+            if args.mode == "webvpn" and is_rate_limited(r, markers):
+                print(f"[COOLDOWN] Rate limited; sleeping {p['cooldown_sec'] // 60} min...", flush=True)
+                time.sleep(p["cooldown_sec"])
+                continue
+            break
+        st["tried"] += 1
+        if r.status_code in (429, 503):
+            st["backoff"] = True
+            done[uid] = {"uid": uid, "doi": doi, "status": "deferred", "fail_stage": "network_error", "fail_reason": f"Soft backoff HTTP {r.status_code}", "ts": ts}
+        elif is_cf_or_403(r):
+            if st["ok"] > 0:
+                st["backoff"] = True
+                done[uid] = {"uid": uid, "doi": doi, "status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"Soft backoff after success (HTTP {r.status_code})", "ts": ts}
             else:
+                st["cf"] += 1
+                done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "site_403_or_challenge", "fail_reason": f"HTTP {r.status_code}", "ts": ts}
+        else:
+            saved = False
+            for pu in extract_pdf_candidates(r.text, landing, doi)[:2]:
                 time.sleep(random.uniform(dmin, dmax))
-    print(f"Done: ok={sum(1 for r in done.values() if r['status']=='success')} / total={len(done)}")
+                pr = sess.get(convert(pu), timeout=(12, 35), allow_redirects=True)
+                req_count += 1
+                last_pub_at[pub] = time.monotonic()
+                ok, pg, vm, vn, fp, err = save_and_verify(pr.content, Path(args.staging_dir) / pub, rec)
+                if ok:
+                    done[uid] = {"uid": uid, "doi": doi, "status": "success", "staging_pdf": fp, "pages": pg, "verify_method": vm, "version_note": vn, "ts": ts}
+                    saved = True
+                    st["ok"] += 1
+                    run_ok += 1
+                    today_total += 1
+                    today_pub[pub] += 1
+                    break
+            if not saved:
+                if args.mode == "campus" and not has_institution_identity(r.text, inst_markers):
+                    st["unrec"] += 1
+                    done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": f"Institution not recognized ({r.status_code})", "ts": ts}
+                else:
+                    st["nosub"] += 1
+                    done[uid] = {"uid": uid, "doi": doi, "status": "failed", "fail_stage": "institution_no_subscription", "fail_reason": f"No verified PDF ({r.status_code})", "ts": ts}
+        _record_ledger(led, bucket, args.mode, rec, done[uid])
+        if out_json:
+            out_json.parent.mkdir(parents=True, exist_ok=True)
+            out_json.write_text(json.dumps(list(done.values()), ensure_ascii=False, indent=2), encoding="utf-8")
+        if req_count >= next_breather_at:
+            while req_count >= next_breather_at:
+                next_breather_at += p["breather_n"]
+            print(f"[BREATHER] {req_count} requests reached; resting {p['breather_sec']}s...", flush=True)
+            time.sleep(p["breather_sec"])
+        else:
+            time.sleep(random.uniform(dmin, dmax))
+    print(f"Done: ok={run_ok} (today={today_total}/{p['daily_cap']}) quota_stopped={quota_stopped} total_logged={len(done)}")
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Throttled Campus-IP / WebVPN batch runner.")
+    ap = argparse.ArgumentParser(description="Gentle interleaved Campus-IP / WebVPN batch runner.")
     ap.add_argument("--mode", choices=("campus", "webvpn"), required=True)
     ap.add_argument("--state-dir", default="", help="Optional workspace _state/ dir (auto-dequeues & writes ledger)")
     ap.add_argument("--bucket", default="", help="Optional bucket name (default: B2 for campus, B4 for webvpn)")
@@ -236,6 +290,14 @@ def main() -> None:
     ap.add_argument("--cookie-file", default="")
     ap.add_argument("--delay-min", type=float, default=None)
     ap.add_argument("--delay-max", type=float, default=None)
+    ap.add_argument("--min-host-interval", type=float, default=None, help="Min seconds between hits to same publisher")
+    ap.add_argument("--breather-every", type=int, default=None)
+    ap.add_argument("--breather-sec", type=int, default=None)
+    ap.add_argument("--daily-cap", type=int, default=None, help="Daily institutional cap (default: 250)")
+    ap.add_argument("--max-per-publisher-day", type=int, default=None, help="Per-publisher daily cap (default: 45)")
+    ap.add_argument("--max-per-run", type=int, default=None, help="Max rescued per session run (default: 60)")
+    ap.add_argument("--no-interleave", action="store_true", help="Disable cross-publisher round-robin interleaving")
+    ap.add_argument("--dry-run", action="store_true", help="Inspect interleaved schedule & quotas without fetching")
     run_queue(ap.parse_args())
 
 if __name__ == "__main__":

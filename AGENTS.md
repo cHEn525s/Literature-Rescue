@@ -9,10 +9,11 @@
 
 ## 2. 双态一次切换网络架构与跨 Agent 封箱交接（零频繁切网）
 - **阶段 A（代理态：开代理、关校园 VPN）**：一次性跑完 Stage 0（清洗脏 DOI/补 DOI/嗅探）→ `A1`（OA/MDPI）→ `A2`（`<=2022` 灰源）→ `A3`（无 DOI LinkOut）。结束后运行 `ledger.py route-failures`，并在 `<工作目录>` 生成封箱交接单 `<工作目录>/HANDOFF_TO_STAGE_B.md`（含绝对工作目录、各桶计数、`setup_kit.py --check` + `probe_network.py` 10 秒体检命令，以及填好绝对路径的阶段 B 启动指令）。
-- **切网二选一进入阶段 B（校园网态）**：
-  - **推荐（切 DSH）**：彻底退出 Clash/代理 → 连校园客户端 VPN（或校园内网）→ 在直连 **DSH** 中粘贴 `HANDOFF_TO_STAGE_B.md` 的启动指令继续；
-  - **备选（留 Codex）**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连校园客户端 VPN → 在 **Codex / 本地终端** 继续。
-- **阶段 B 执行前先分流诊断**：先运行 `scripts/probe_network.py` 区分 `FULL_CAMPUS`（按 `B1 → B2 → B3 → B4` 推进）与 `SPLIT_TUNNEL_ELSEVIER_ONLY`（跑完 `B1` 后优先直奔 `B3` CARSI / `B4` WebVPN 或可见浏览器，避免 `B2` 盲撞）。
+- **切网进入阶段 B（校园网态三场景，按实际环境择一）**：
+  - **场景 1（真·校园内网，最推荐）**：身处图书馆/实验室/教学楼校园网时，**彻底关闭 Clash/代理且不要开 EasyConnect** → `probe_network.py` 判 `FULL_CAMPUS` → 主力跑 `B1` + `B2` 多社轮转直连（几乎不碰 WebVPN）；
+  - **场景 2（宿舍 EasyConnect · 切 DSH）**：彻底退出 Clash/代理 → 连 EasyConnect → 在直连 **DSH** 中粘贴 `HANDOFF_TO_STAGE_B.md` 的启动指令继续；
+  - **场景 3（宿舍 EasyConnect · 留 Codex）**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连 EasyConnect → 在 **Codex / 本地终端** 继续。
+- **阶段 B 柔和防风控与配额红线（机构渠道 200–300 篇/天）**：禁止对单一出版社连续扎堆扫库！所有机构执行器（`elsevier_b1_runner` / `webvpn_runner` / `interactive_browser_runner`）默认启用**多出版商轮转交错 + 单社最小冷却（35–55s）+ 三重自动配额闸门**（全机构日上限 `250` 篇、单社日上限 `45` 篇、单轮 `60` 篇，OA/灰源不计入），达标优雅停损、次日原账本续跑；先跑 `probe_network.py` 区分 `FULL_CAMPUS` 与 `SPLIT_TUNNEL_ELSEVIER_ONLY`。
 - **阶段 C（纯本地离线）**：PyMuPDF 严格质检 → 分发回写原目录 4 件套 → 四项硬校验自动化对账。
 
 ## 3. 桶内锁死单通道、双引擎分层与终态红线

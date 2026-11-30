@@ -129,10 +129,11 @@ Copy-Item presets\university_biomedical.example.json presets\my_school.local.jso
 | **Claude Code** | 全流程规划、执行与核验 | 已内置 `.claude-plugin/plugin.json`，按标准插件加载即可 |
 | **Antigravity（AGY）** | **阶段 0 规划师 + 阶段 C 质检交付官**（需开 TUN，不建议直接挂 TUN 跑校园网下载） | 已内置 `plugin.json`，直接加载插件或软链 `skills/` 目录 |
 
-> **最佳实践（跨 Agent 封箱交接，零折腾切网）**：所有进度都落在 `<工作目录>/_state/` 账本里。阶段 A 结束后会自动在 `<工作目录>` 生成封箱交接单 `HANDOFF_TO_STAGE_B.md`（写好绝对工作路径、各桶计数、`setup_kit.py --check` + `probe_network.py` 10 秒体检命令和阶段 B 启动指令）。切入阶段 B 时任选其一：
-> - **方案 A（推荐）**：彻底退出 Clash/代理 → 连接校园客户端 VPN（或校园内网）→ 打开直连的 **DSH**，粘贴 `HANDOFF_TO_STAGE_B.md` 中填好 `<工作目录>` 的启动指令；
-> - **方案 B**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连接校园客户端 VPN → 留在 **Codex / 本地终端** 继续；
-> 最后由任意 Agent 执行阶段 C 纯本地对账交付！
+> **最佳实践（跨 Agent 封箱交接 + 真校园网/宿舍双预案 + 200–300 篇/天柔和防风控）**：所有进度都落在 `<工作目录>/_state/` 账本里。阶段 A 结束自动生成 `<工作目录>/HANDOFF_TO_STAGE_B.md`。切入阶段 B 按所处环境任选其一：
+> - **场景 1（真·校园内网 · 图书馆/实验室/教学楼）**：**彻底关 Clash/代理且不要开 EasyConnect** → `probe_network.py` 判 `FULL_CAMPUS` → 主力跑 `B1` + `B2` 多社轮转直连（绕开 WebVPN 限流）；
+> - **场景 2（宿舍 Wi-Fi + EasyConnect · 切 DSH 推荐）**：彻底退出 Clash → 连 EasyConnect → 在直连 **DSH** 粘贴 `HANDOFF_TO_STAGE_B.md` 启动口令；
+> - **场景 3（宿舍 Wi-Fi + EasyConnect · 留 Codex）**：仅关闭代理 **TUN 模式** → 连 EasyConnect → 在 **Codex / 本地终端** 继续；
+> 所有机构渠道默认开启**多出版商轮转交错 + 单社最小冷却（35–55s）+ 三重自动配额闸门（日限 250 篇 / 单社日限 45 篇 / 单轮 60 篇，OA 与灰源不计入）**，保护校园网账号与出口 IP，达标优雅停损、次日原账本无缝续跑！
 
 ### 4. 首次必做：一键给底层 `scansci-pdf` 打 P0 补丁（支持一键还原）
 底层 `scansci-pdf` 在国内高校环境存在 3 处高频痛点，本套件提供幂等、自动备份的补丁脚本：
@@ -183,18 +184,20 @@ python scripts/ledger.py --state-dir <工作目录>/_state next-queue --bucket B
 python scripts/ledger.py --state-dir <工作目录>/_state route-failures --from-bucket A2
 ```
 
-### 3. 校园网直连 / WebVPN 柔和节流批跑
+### 3. 校园网直连 / WebVPN / 可见浏览器柔和轮转批跑（默认 200–300 篇/天）
 ```powershell
-# 校园网 / 客户端 VPN 直连模式（2.5-4.5s 间隔，内置 2 篇探针自动止损）
-python scripts/webvpn_runner.py --mode campus --preset presets/my_school.local.json `
-  --queue <工作目录>/_state/q_B2.json --staging-dir <工作目录>/_staging/B2 --out-json <工作目录>/_state/b2_results.json
+# B1 · Elsevier API 柔和串行（默认 1 线程 4-8s + 日限 250 / 单社日限 45 / 单轮 60）
+python scripts/elsevier_b1_runner.py --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B1 --preset presets/my_school.local.json
 
-# WebVPN 兜底模式（5.5-9.0s 间隔 + 每 38 次请求休眠 4 分钟 + limited.png 自动 20 分钟冷却）
-python scripts/webvpn_runner.py --mode webvpn --preset presets/my_school.local.json `
-  --cookie-file <你的 instsci-cookies.json 路径> `
-  --queue <工作目录>/_state/q_B4.json --staging-dir <工作目录>/_staging/B4 --out-json <工作目录>/_state/b4_results.json
+# B2 · 真·校园内网多社轮转直连（默认 8-16s + 单社最小间隔 35s + 每 20 请求休 4 分钟 + 机构身份硬红线）
+python scripts/webvpn_runner.py --mode campus --state-dir <工作目录>/_state --preset presets/my_school.local.json `
+  --staging-dir <工作目录>/_staging/B2
 
-# Tier 2 · 可见浏览器人机协同（针对 CF_PENDING / 强防护或需手动登录站点；遇验证自动暂停由用户操作）
+# B4 · WebVPN 多社轮转兜底（默认 15-28s + 单社最小间隔 55s + 每 15 请求休 5 分钟 + limited.png 冷却 30 分钟）
+python scripts/webvpn_runner.py --mode webvpn --state-dir <工作目录>/_state --preset presets/my_school.local.json `
+  --cookie-file <你的 instsci-cookies.json 路径> --staging-dir <工作目录>/_staging/B4
+
+# Tier 2 · 可见浏览器人机协同（探针确认后多社轮转 12-25s + 自动接管手动点击下载；遇验证自动暂停由用户操作）
 python scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING `
   --mode direct --preset presets/my_school.local.json --staging-dir <工作目录>/_staging/CF_PENDING
 ```

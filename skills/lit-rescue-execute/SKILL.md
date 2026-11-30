@@ -38,19 +38,30 @@ description: >
      - **方案 A（推荐）**：彻底退出 Clash/代理 → 连接校园客户端 VPN（或校园内网）→ 打开直连的 **DSH**，直接粘贴 `HANDOFF_TO_STAGE_B.md` 中的阶段 B 指令继续；
      - **方案 B**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连接校园客户端 VPN → 留在 **Codex / 本地终端** 继续执行阶段 B。
 
-## 阶段 B：校园网态（关 TUN/退出 Clash，连 EasyConnect 或校园内网）— 推荐 DSH / 无 TUN Codex
-1. **`B1`（Elsevier API 极速桶，`10.1016/*`）**：
-   - 使用 `elsevier_api.fetch_pdf`（免费 API Key + EasyConnect/校园网出口，**1–2s/篇、零浏览器、零 Cloudflare**），2–3 并发 + `0.5–1s` 间隔。
+## 阶段 B：校园网态（三场景分流 + 200–300 篇/天柔和防风控）
+
+> **三种阶段 B 接入场景（按实际环境选一种，切记不混用）**：
+> 1. **场景 1 · 真·校园内网（图书馆/实验室/教学楼）**：**关 Clash/代理且不要开 EasyConnect** → `probe_network.py` 判 `FULL_CAMPUS` → 主力跑 `B1` + **`B2` 校园直连多社轮转**（绕开 WebVPN 苛刻限流；仅强 CF 社转 `B3` / 可见浏览器直连）。
+> 2. **场景 2 · 宿舍 Wi-Fi + EasyConnect**：彻底退出 Clash 切 **DSH**（或仅关 TUN 留 **Codex**）+ 连 EasyConnect → 若判 `SPLIT_TUNNEL_ELSEVIER_ONLY`，跑完 `B1` 后直接转 `B3` CARSI / `B4` WebVPN / 可见浏览器，避免 `B2` 盲撞。
+> 3. **场景 3 · 纯校外无客户端 VPN**：关代理直连 → 优先 `B3` CARSI（不占 WebVPN 额度）→ `B4` WebVPN 轮转兜底。
+>
+> **柔和防风控铁律（默认目标：机构渠道 200–300 篇/天，OA 与灰源不计入配额）**：
+> - **拒绝单社扎堆连击**：收割阶段一律启用**多出版商轮转交错（Round-Robin）+ 单社最小间隔（35–55s）**，保护校园网账号/IP 与 WebVPN 票据。
+> - **三重自动配额闸门**：默认 `--daily-cap 250`（全机构日上限）、`--max-per-publisher-day 45`（单社日上限，防图书馆异常下载预警）、`--max-per-run 60`（单轮上限，建议早/中/晚分段跑），达标自动优雅暂停、次日原账本续跑。
+> - **遇 429/503 或突发 403 柔性退避**：该出版商当日自动挂起（`deferred`），绝不硬顶重试。
+
+1. **`B1`（Elsevier API 柔和串行桶，`10.1016/*`）**：
+   - 运行 `scripts/elsevier_b1_runner.py`（默认 `1 线程` 串行 + **`4–8s`** 随机抖动 + 每 30 篇休眠 2.5 分钟 + 三重配额闸门）。
    - 仅将明确 `NOT_ENTITLED` 项转 `B3`（CARSI ScienceDirect）复核。
-2. **`B2`（校园网直连 + 生物医学快车道）**：
-   - 若 `probe_network.py` 判为 `SPLIT_TUNNEL_ELSEVIER_ONLY`，不要对非白名单出版商做大面积 HTTP 裸撞，直接按 `campus_not_recognized` 路由至 `B3`/`B4`。
-   - **B2 终态硬红线**：2 篇探针（1 线程、`2.5–4.5s`）中，**仅当页面明确识别出本校机构身份且仍提示无全文时**才标 `institution_no_subscription` 终态；未识别机构一律标 `campus_not_recognized` 转 `B3/B4`；连续 403/CF 立刻整社止损转 `B3` 或 `CF_PENDING`。
-   - 优先顺序：RSNA(`10.1148`) → MaryAnnLiebert(`10.1089` 直连 `sage.cnpereading.com`) → ASCO(`10.1200`) → Wiley(`10.1002/10.1111`) → Oxford(`10.1093`) → Springer(`10.1007`，TDM 只返 XML)/Nature(`10.1038`) → SAGE(`10.1177`) → LWW/AACR/JAMA/长尾社。
-3. **`B3`（CARSI 补位桶）**：仅处理 B1/B2 漏网且属 CARSI 平台的社，逐家登录一次复用会话，1 线程 + `4–7s`。
-4. **`B4`（WebVPN 精简兜底桶）**：调用 `scripts/webvpn_runner.py`，严格 `1 线程` + **`5.5–9.0s`** + 每 38 次请求休眠 4 分钟 + 检测 `limited.png` / `"没有权限访问该资源"` 自动 20 分钟冷却续跑。
+2. **`B2`（真·校园内网多社轮转直连）**：
+   - 适用于 `FULL_CAMPUS`；若 `probe_network.py` 判为 `SPLIT_TUNNEL_ELSEVIER_ONLY`，不要对非白名单出版商做大面积 HTTP 裸撞，直接按 `campus_not_recognized` 路由至 `B3`/`B4`。
+   - 运行 `scripts/webvpn_runner.py --mode campus --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B2 --preset presets/my_school.local.json`：默认**多出版商轮转 + `8–16s` 抖动 + 单社最小间隔 `35s` + 每 20 请求休眠 4 分钟**。
+   - **B2 终态硬红线**：每社 2 篇探针中，**仅当页面明确识别出本校机构身份且仍提示无全文时**才标 `institution_no_subscription` 终态；未识别机构一律标 `campus_not_recognized` 转 `B3/B4`；连续 403/CF 立刻整社止损转 `B3` 或 `CF_PENDING`。
+3. **`B3`（CARSI 补位桶）**：仅处理 B1/B2 漏网且属 CARSI 平台的社，逐家登录复用会话，多平台轮转 + `12–22s`（单社最小间隔 `45s`）。
+4. **`B4`（WebVPN 柔和兜底桶）**：调用 `scripts/webvpn_runner.py --mode webvpn --state-dir <工作目录>/_state ...`，默认**多社轮转 + `15–28s` + 单社最小间隔 `55s` + 每 15 请求休眠 5 分钟** + 检测 `limited.png` / `"没有权限访问该资源"` 自动 `30 分钟` 冷却续跑。
 5. **双引擎人机协同兜底（`CF_PENDING` / 强验证站点）**：
-   - 当 HTTP 快车道因 403/Cloudflare/SSO 熔断时，切换到 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，默认复用 `scansci_pdf` 的 `patchright` + `channel="chrome"`；支持 `page.on("download")` 自动接管用户在窗口内手动点击「Download PDF」下载的 Blob/阅读器文件并自动验真入账）。
-   - **合规与操作铁律**：遇登录页或人机验证框自动暂停，**由用户亲自在可见窗口完成登录/点击验证（严禁任何自动绕过验证码行为）**；每社 1–2 篇人工探针确认有订购后再同窗口慢速收割，确认无订购立即整社结案。
+   - 当 HTTP 快车道因 403/Cloudflare/SSO 熔断时，切换到 `scripts/interactive_browser_runner.py`（可见真实浏览器 `headless=False` + 持久化会话，支持 `page.on("download")` 自动接管手动点击下载的 Blob/阅读器 PDF；探针确认后自动对所有通过社执行**多社轮转柔和收割 `12–25s` + 单社最小间隔 `40s` + 三重配额闸门**）。
+   - **合规与操作铁律**：遇登录页或人机验证框自动暂停，**由用户亲自在可见窗口完成登录/点击验证（严禁任何自动绕过验证码行为）**；确认无订购立即整社结案。
    - **Windows 沙箱放行提示**：若 Agent 工作区沙箱拦截 Chromium 命名管道导致 `WinError 5` / `PermissionError`，请申请主机放行（`BypassSandbox`）或改在本地普通终端运行该脚本。
 
 ## 入账铁律

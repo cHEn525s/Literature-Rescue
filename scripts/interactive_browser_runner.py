@@ -23,7 +23,7 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 
 from common import load_preset, norm_doi, safe_filename_part
-from ledger import Ledger
+from ledger import Ledger, interleave_by_publisher
 from verify_pdf import verify_pdf
 
 CHALLENGE_MARKERS = (
@@ -255,6 +255,7 @@ def _record_outcome(led: Ledger | None, bucket: str, mode: str, rec: dict[str, A
         led.record_rescue({
             "uid": rec["uid"], "doi": norm_doi(rec.get("doi")), "title": rec.get("title", ""),
             "group": rec.get("group", ""), "cite_key": rec.get("cite_key", ""),
+            "publisher": rec.get("publisher") or "Other",
             "bucket": bucket, "wave": bucket, "source": f"InteractiveBrowser({mode})",
             "staging_pdf": res["staging_pdf"], "pdf_path": res["staging_pdf"],
             "source_url": res.get("source_url", ""), "pages": res["pages"],
@@ -289,19 +290,37 @@ def group_by_publisher(recs: list[dict[str, Any]]) -> dict[str, list[dict[str, A
 
 
 def run_interactive(args: argparse.Namespace) -> dict[str, Any]:
-    preset = load_preset(args.preset) if args.preset else {}
+    preset = load_preset(args.preset) if args.preset and Path(args.preset).is_file() else {}
     net = preset.get("network", {})
+    pacing = preset.get("pacing", {})
+    bp = pacing.get("interactive_browser", {})
+    dmin = float(args.delay_min if args.delay_min is not None else bp.get("delay_min_sec", 12.0))
+    dmax = max(dmin, float(args.delay_max if args.delay_max is not None else bp.get("delay_max_sec", 25.0)))
+    min_host = float(args.min_host_interval if args.min_host_interval is not None else bp.get("min_host_interval_sec", 40.0))
+    breather_n = max(1, int(args.breather_every if args.breather_every is not None else bp.get("breather_every", 15)))
+    breather_sec = int(args.breather_sec if args.breather_sec is not None else bp.get("breather_sec", 180))
+    daily_cap = int(args.daily_cap if args.daily_cap is not None else pacing.get("daily_institutional_cap", 250))
+    pub_cap = int(args.max_per_publisher_day if args.max_per_publisher_day is not None else pacing.get("max_per_publisher_per_day", 45))
+    run_cap = int(args.max_per_run if args.max_per_run is not None else pacing.get("max_per_run", 60))
+
     rate_markers = tuple(net.get("webvpn_rate_limit_markers", DEFAULT_RATE_LIMIT_MARKERS))
     webvpn_base = (args.webvpn_base or net.get("webvpn_base_url", "")).strip().rstrip("/")
-    cooldown_sec = int(net.get("webvpn_cooldown_check_sec", 1200))
+    cooldown_sec = int(net.get("webvpn_cooldown_check_sec", 1800))
     led = Ledger(args.state_dir) if args.state_dir else None
     done_uids = led.rescued_uids() if led else set()
-    recs = [r for r in load_queue(args, led) if r.get("uid") not in done_uids]
+    usage = led.today_institutional_usage() if led else {"total_rescued": 0, "by_publisher": {}}
+    today_total = int(usage["total_rescued"])
+    today_pub = defaultdict(int, usage["by_publisher"])
+    recs = [r for r in load_queue(args, led) if r.get("uid") not in done_uids and r.get("uid") == r.get("canonical_uid", r.get("uid"))]
     grouped = group_by_publisher(recs)
 
     if args.dry_run:
-        return {"dry_run": True, "bucket": args.bucket, "mode": args.mode, "total": len(recs),
-                "publishers": {k: len(v) for k, v in grouped.items()}}
+        return {
+            "dry_run": True, "bucket": args.bucket, "mode": args.mode, "total": len(recs),
+            "publishers": {k: len(v) for k, v in grouped.items()}, "today_usage": usage,
+            "limits": {"daily_cap": daily_cap, "max_per_publisher_day": pub_cap, "max_per_run": run_cap,
+                       "delay_min": dmin, "delay_max": dmax, "min_host_interval": min_host},
+        }
 
     from scansci_pdf.config import load_config
     cfg = load_config()
@@ -309,25 +328,39 @@ def run_interactive(args: argparse.Namespace) -> dict[str, Any]:
     profile_dir = Path(args.profile_dir) if args.profile_dir else (
         Path(args.state_dir).parent / "_browser_profile" if args.state_dir else Path.home() / ".scansci-pdf" / "interactive-profile"
     )
-    stats = {"ok": 0, "failed": 0, "deferred": 0}
+    stats = {"ok": 0, "failed": 0, "deferred": 0, "quota_stopped": False}
+    approved_pool: list[dict[str, Any]] = []
+    last_pub_at: dict[str, float] = {}
     ctx = launch_visible_context(profile_dir, config=cfg)
     try:
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         for pub, pub_recs in grouped.items():
+            if today_total >= daily_cap or stats["ok"] >= run_cap:
+                stats["quota_stopped"] = True
+                break
+            if today_pub[pub] >= pub_cap:
+                print(f"\n[QUOTA SKIP] {pub} reached daily publisher cap ({today_pub[pub]}/{pub_cap}).", flush=True)
+                continue
             pub_dir = Path(args.staging_dir) / safe_filename_part(pub)
-            print(f"\n=== Publisher: {pub} ({len(pub_recs)} papers) ===", flush=True)
+            print(f"\n=== Probe Publisher: {pub} ({len(pub_recs)} papers) ===", flush=True)
             probe_n = min(args.probe_count, len(pub_recs))
             for rec in pub_recs[:probe_n]:
                 res = fetch_paper_via_page(page, rec, pub_dir, convert_url, rate_markers, cooldown_sec, interactive_probe=True)
+                last_pub_at[pub] = time.monotonic()
                 _record_outcome(led, args.bucket, args.mode, rec, res)
-                stats["ok" if res["status"] == "success" else res["status"]] += 1
-                time.sleep(random.uniform(args.delay_min, args.delay_max))
+                if res["status"] == "success":
+                    stats["ok"] += 1
+                    today_total += 1
+                    today_pub[pub] += 1
+                else:
+                    stats[res["status"]] += 1
+                time.sleep(random.uniform(dmin, dmax))
             rest = pub_recs[probe_n:]
             if not rest or args.probe_only:
                 continue
             dec = input(
                 f"  [{pub}] Probe done ({probe_n}/{len(pub_recs)}). Remaining {len(rest)}: "
-                "[c]ontinue harvest / [n]o-sub (close publisher) / [r]oute campus_not_recognized / [d]efer: "
+                "[c]ontinue (add to interleaved gentle harvest) / [n]o-sub / [r]oute campus_not_recognized / [d]efer: "
             ).strip().lower()
             if dec == "n":
                 for rec in rest:
@@ -338,22 +371,49 @@ def run_interactive(args: argparse.Namespace) -> dict[str, Any]:
                     _record_outcome(led, args.bucket, args.mode, rec, {"status": "failed", "fail_stage": "campus_not_recognized", "fail_reason": f"{pub} human probe: campus not recognized"})
                     stats["failed"] += 1
             elif dec == "c":
-                for rec in rest:
-                    res = fetch_paper_via_page(page, rec, pub_dir, convert_url, rate_markers, cooldown_sec, interactive_probe=False)
-                    _record_outcome(led, args.bucket, args.mode, rec, res)
-                    stats["ok" if res["status"] == "success" else res["status"]] += 1
-                    time.sleep(random.uniform(args.delay_min, args.delay_max))
+                approved_pool.extend(rest)
             else:
                 for rec in rest:
                     _record_outcome(led, args.bucket, args.mode, rec, {"status": "deferred", "fail_stage": "site_403_or_challenge", "fail_reason": f"{pub} human probe deferred"})
                     stats["deferred"] += 1
+
+        # Interleaved gentle harvest across all approved publishers
+        harvest_done = 0
+        for rec in interleave_by_publisher(approved_pool):
+            pub = rec.get("publisher") or "Other"
+            if today_total >= daily_cap or stats["ok"] >= run_cap:
+                stats["quota_stopped"] = True
+                print(f"[QUOTA STOP] Reached gentle cap (run_ok={stats['ok']}/{run_cap}, today={today_total}/{daily_cap}).", flush=True)
+                break
+            if today_pub[pub] >= pub_cap:
+                continue
+            if pub in last_pub_at and min_host > 0:
+                wait = min_host - (time.monotonic() - last_pub_at[pub])
+                if wait > 0:
+                    time.sleep(wait)
+            pub_dir = Path(args.staging_dir) / safe_filename_part(pub)
+            res = fetch_paper_via_page(page, rec, pub_dir, convert_url, rate_markers, cooldown_sec, interactive_probe=False)
+            last_pub_at[pub] = time.monotonic()
+            _record_outcome(led, args.bucket, args.mode, rec, res)
+            if res["status"] == "success":
+                stats["ok"] += 1
+                today_total += 1
+                today_pub[pub] += 1
+            else:
+                stats[res["status"]] += 1
+            harvest_done += 1
+            if harvest_done % breather_n == 0 and breather_sec > 0:
+                print(f"[BROWSER BREATHER] {harvest_done} harvested; resting {breather_sec}s...", flush=True)
+                time.sleep(breather_sec)
+            else:
+                time.sleep(random.uniform(dmin, dmax))
     finally:
         ctx.close()
-    return {"bucket": args.bucket, "mode": args.mode, **stats}
+    return {"bucket": args.bucket, "mode": args.mode, "today_total": today_total, **stats}
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Visible browser human-in-the-loop probe & slow harvester.")
+    ap = argparse.ArgumentParser(description="Visible browser human-in-the-loop probe & gentle interleaved harvester.")
     ap.add_argument("--state-dir", default="", help="Workspace _state/ directory (reads queue & writes ledger)")
     ap.add_argument("--queue", default="", help="Optional explicit JSON queue file")
     ap.add_argument("--bucket", default="CF_PENDING", help="Target bucket name (e.g., CF_PENDING, B3, B4)")
@@ -364,10 +424,16 @@ def main() -> None:
     ap.add_argument("--webvpn-base", default="", help="Optional WebVPN gateway base URL")
     ap.add_argument("--profile-dir", default="", help="Persistent browser profile directory")
     ap.add_argument("--probe-count", type=int, default=2, help="Probe papers per publisher before confirmation")
-    ap.add_argument("--delay-min", type=float, default=4.5)
-    ap.add_argument("--delay-max", type=float, default=8.0)
+    ap.add_argument("--delay-min", type=float, default=None, help="Min pacing seconds (default: 12.0)")
+    ap.add_argument("--delay-max", type=float, default=None, help="Max pacing seconds (default: 25.0)")
+    ap.add_argument("--min-host-interval", type=float, default=None, help="Min seconds between hits to same publisher (default: 40.0)")
+    ap.add_argument("--breather-every", type=int, default=None, help="Rest after N harvested papers (default: 15)")
+    ap.add_argument("--breather-sec", type=int, default=None, help="Breather pause seconds (default: 180)")
+    ap.add_argument("--daily-cap", type=int, default=None, help="Daily institutional cap (default: 250)")
+    ap.add_argument("--max-per-publisher-day", type=int, default=None, help="Per-publisher daily cap (default: 45)")
+    ap.add_argument("--max-per-run", type=int, default=None, help="Max rescued per session run (default: 60)")
     ap.add_argument("--probe-only", action="store_true", help="Only run probe papers per publisher")
-    ap.add_argument("--dry-run", action="store_true", help="Inspect queue & publisher grouping without launching browser")
+    ap.add_argument("--dry-run", action="store_true", help="Inspect queue, grouping & quotas without launching browser")
     print(json.dumps(run_interactive(ap.parse_args()), ensure_ascii=False, indent=2))
 
 
