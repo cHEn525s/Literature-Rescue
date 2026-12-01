@@ -15,7 +15,7 @@ description: >
 |---|---|
 | **什么时候用我** | 阶段 A/B 全部抓取结束，准备把 `_staging/` 里的 PDF 按原始分组回写交付并验收对账时（**纯本地离线，不挑网络、不挑 Agent**）。 |
 | **我要实现的目标** | PyMuPDF 严格质检（自动按 `canonical_uid` 复用跨目录重复 DOI 正文）→ 独立新目录生成每组 4 件套 → 四等式双口径 100% PASS。 |
-| **开箱即用脚本** | 若有 `ego-browser` 独立交付包先回流：`scripts/packet_helper.py ingest-packet --packet-dir <子交付目录> --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/EGO`<br>交付：`scripts/deliver_reconcile.py --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page`<br>独立复核：`scripts/deliver_reconcile.py --verify-only --manifest <manifest.json> --state-dir <工作目录>/_state --out-root <新交付根目录>` |
+| **开箱即用脚本** | 若有 `ego-browser` 独立交付包先回流：`scripts/packet_helper.py ingest-packet --packet-dir <子交付目录> --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/EGO --update-master`<br>交付（自动读取 `<工作目录>/_state/manifest.json`，无需手写）：`scripts/deliver_reconcile.py --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page`<br>独立复核：`scripts/deliver_reconcile.py --verify-only --state-dir <工作目录>/_state --out-root <新交付根目录> --strict-first-page` |
 | **完成标志** | `--verify-only` 输出 `all_pass: true` + `final_reconciliation.csv` + 每组 4 件套完整，且**原始输入目录 0 修改**。 |
 | **用户可直接发送口令** | `请用 lit-rescue-deliver 对 <工作目录>/_state 运行阶段 C 质检与 4 件套回写，输出到 <新交付根目录>，并执行 --verify-only 四等式验收。` |
 
@@ -25,7 +25,7 @@ description: >
 使用 `scripts/verify_pdf.py` 复验 `_state/rescued_registry.jsonl` 对应的全部暂存 PDF：
 - 文件大小 `≥ 10 KB`、`%PDF-` 魔数、PyMuPDF 可打开且 `0 < pages <= 150`；
 - 剔除 1 页试读/占位页（`limited to first page`、`preview only`、`subscribe to read` 等）、HTML 错误页、整期刊物与补充材料；
-- 首页（前 3 页）DOI 或题名 token 重合度核验；标注版本性质（`出版社 PDF` / `作者接受稿 / 机构存档` / `会议摘要` / `扫描版`）；每篇只留 1 份正文。
+- 首页（前 3 页）DOI 或题名 token 重合度核验：开启 `--strict-first-page` 时自动识别数据库下载封面页（如 EBSCO/JSTOR 版权页）并顺延核对第 1–2 页；无 OCR 文字的扫描版先用 PDF 内置元数据（`title`/`subject`/`keywords`）核对 DOI/题名，仍无文本的多页扫描件标 `scan_needs_visual_check` 放行并入复核名单；只要有文字且 DOI/题名均不符一律坚决拦截；标注版本性质（`出版社 PDF` / `作者接受稿 / 机构存档` / `会议摘要` / `扫描版`），每篇只留 1 份正文。
 
 ## 2. 每组固定输出 4 项成果（写入独立新交付目录，不改动原目录）
 使用 `scripts/deliver_reconcile.py` 自动完成：
@@ -36,7 +36,7 @@ description: >
    - 从原组只读复制后更新，保留全部历史行、样式与历史日志工作表，**绝不覆盖原表已为「已取得」的历史条目**；
    - **按表头名动态匹配列（严禁硬编码列号）**，兼容不同表头格式（如含 `原题名 / 版本 / PDF 相对路径或未取得原因` 或 `题名 / PDF 相对路径 / 失败原因或版本说明 / PDF 页数`）；
    - 按 `DOI 优先、归一化题名次之` 100% 精准匹配本轮待补行：已救回项更新状态为 `已取得`（沿用原表配色）、填来源/路径/版本说明/页数及新补回 DOI；未取得项按 7 大标准失败原因回写最新阶段与原因；
-   - 同步更新静态顶部汇总行（如硬编码统计行），并新增 **`ScanSci补抓日志`**（或 **`补抓日志`**）工作表写入本组跨波次全部尝试记录。
+   - 保留原表原有结构与公式，并新增 **`补抓日志`** 工作表写入本组跨波次全部尝试记录。
 3. **剩余缺件 `.bib`**：
    - **按原始 BibTeX 文本块无损过滤**（绝不用有损解析器重写），100% 保留字段、格式、引用键与相对顺序；
    - 文件名在原 `.bib` 去后缀后追加 `-{本轮新取得}-{本轮后当前未取得}.bib`，每组仅留 1 份。

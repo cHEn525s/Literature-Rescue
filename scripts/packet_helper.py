@@ -9,6 +9,7 @@ Provides three subcommands:
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime
 import json
 import re
@@ -17,9 +18,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from common import load_preset, norm_doi, split_bib_blocks
-from ledger import Ledger, prefix_of
+from common import load_preset, norm_doi, safe_filename_part, split_bib_blocks
+from ledger import Ledger, carsi_prefixes_from_preset, evaluate_holding, prefix_of
 from verify_pdf import verify_pdf
+
+_ISSN_RE = re.compile(r"\b(\d{4}-?\d{3}[\dxX])\b")
 
 _FIELD_RE = re.compile(r"(?im)^\s*([a-zA-Z_][a-zA-Z0-9_-]*)\s*=\s*(?:\{((?:[^{}]|\{[^{}]*\})*)\}|\"([^\"]*)\"|(\d+))")
 STATUS_MAP = {
@@ -116,13 +119,17 @@ def build_export_brief(
         top_j = Counter(x["journal"] for x in items if x["journal"]).most_common(1)
         probe_hint = f"优先用《{top_j[0][0]}》做探针。" if top_j else ""
         extra = ""
+        parts: list[str] = []
+        if ch.upper().startswith("CARSI"):
+            parts.append("攻略：carsi_ego_login（出版商页选 Institutional Login / CARSI 联邦认证，遇学校统一认证登录页或 CF 验证请保留标签页并暂停通知我手动完成）")
         if hint:
             u = hint.get("entry_url") or ""
             pb = hint.get("playbook") or ""
             nt = hint.get("note") or ""
-            parts = [p for p in (f"入口：{u}" if u else "", f"攻略：{pb}" if pb else "", nt) if p]
-            if parts:
-                extra = " " + "；".join(parts) + "。"
+            for p in (f"入口：{u}" if u else "", (f"攻略：{pb}" if pb and not ch.upper().startswith("CARSI") else ""), nt):
+                if p:
+                    parts.append(p)
+        extra = (" " + "；".join(parts) + "。") if parts else ""
         lines.append(f"{idx}. **{ch}**，{len(items)} 条。{probe_hint}{extra}")
 
     bib_block = "\n".join(str(p) for p in bib_paths)
@@ -155,39 +162,184 @@ def build_export_brief(
     return md, {"total_uids": len(recs), "channels": {k: len(v) for k, v in ordered}, "delivery_dir": delivery_dir}
 
 
-def match_holdings_records(recs: list[dict[str, Any]], preset: dict[str, Any]) -> dict[str, Any]:
+def _norm_issn(raw: Any) -> str:
+    m = _ISSN_RE.search(str(raw or ""))
+    if not m:
+        return ""
+    s = m.group(1).upper().replace("-", "")
+    return f"{s[:4]}-{s[4:]}" if len(s) == 8 else ""
+
+
+def _load_journal_list(path: Path) -> list[dict[str, Any]]:
+    """Load local CSV/JSON journal holdings table (issn/eissn/journal/database/year_min/year_max)."""
+    if path.suffix.lower() == ".json":
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        rows = data if isinstance(data, list) else data.get("journals", [])
+    else:
+        with path.open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+    out: list[dict[str, Any]] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        low = {str(k).strip().lower(): v for k, v in raw.items() if k is not None}
+        issns = {x for x in (_norm_issn(low.get("issn")), _norm_issn(low.get("eissn")), _norm_issn(low.get("pissn"))) if x}
+        jname = re.sub(r"\s+", " ", str(low.get("journal") or low.get("title") or low.get("publication_title") or "").strip().lower())
+        db = str(low.get("database") or low.get("channel") or low.get("portal") or path.stem).strip()
+        if not issns and not jname:
+            continue
+        ymin = int(low["year_min"]) if str(low.get("year_min") or "").isdigit() else 0
+        ymax = int(low["year_max"]) if str(low.get("year_max") or "").isdigit() else 9999
+        out.append({"issns": issns, "journal": jname, "database": db, "year_min": ymin, "year_max": ymax})
+    return out
+
+
+def export_channel_bibs(matched: dict[str, list[dict[str, Any]]], out_dir: Path) -> list[str]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    for ch, items in sorted(matched.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        if not items:
+            continue
+        fp = out_dir / f"{safe_filename_part(ch)[:60]}_{len(items)}.bib"
+        blocks: list[str] = []
+        for r in items:
+            ck = r.get("cite_key") or r.get("uid") or "entry"
+            fields = [
+                ("uid", r.get("uid", "")),
+                ("source_group", r.get("group") or r.get("source_group") or ""),
+                ("source_bib", r.get("source_bib", "")),
+                ("title", r.get("title", "")),
+                ("author", r.get("author", "")),
+                ("journal", r.get("journal", "")),
+                ("issn", r.get("issn", "")),
+                ("year", str(r.get("year") or "")),
+                ("doi", norm_doi(r.get("doi"))),
+                ("pmid", r.get("pmid", "")),
+                ("holdings_database", ch),
+            ]
+            body = ",\n".join(f"  {k} = {{{str(v).replace('{', '').replace('}', '')}}}" for k, v in fields if str(v).strip())
+            blocks.append(f"@article{{{ck},\n{body}\n}}")
+        fp.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
+        written.append(str(fp))
+    return written
+
+
+def match_holdings_records(
+    recs: list[dict[str, Any]],
+    preset: dict[str, Any],
+    journal_entries: list[dict[str, Any]] | None = None,
+    export_dir: Path | None = None,
+) -> dict[str, Any]:
     portals = _iter_portals(preset)
+    by_key = {str(p.get("key") or ""): p for p in portals}
+    active_aggs = [
+        p for p in portals
+        if p.get("_section") == "aggregators" and p.get("status") not in ("not_subscribed", "trial_expired", "disabled")
+    ]
+    default_agg = (active_aggs[0].get("name") or active_aggs[0].get("key")) if active_aggs else "Aggregator_Fallback"
+    carsi_pfx = carsi_prefixes_from_preset(preset)
+
+    by_issn: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_jname: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for je in (journal_entries or []):
+        for issn in je["issns"]:
+            by_issn[issn].append(je)
+        if je["journal"]:
+            by_jname[je["journal"]].append(je)
+
     matched: dict[str, list[dict[str, Any]]] = defaultdict(list)
     unmatched = 0
     for r in recs:
         doi = norm_doi(r.get("doi"))
         pfx = prefix_of(doi)
-        jlow = str(r.get("journal") or "").lower()
+        jlow = re.sub(r"\s+", " ", str(r.get("journal") or "").strip().lower())
         year = int(r.get("year") or 0)
-        hit = False
-        for p in portals:
-            if p.get("status") in ("not_subscribed", "trial_expired", "disabled"):
-                continue
-            pfxs = [str(x).strip() for x in (p.get("doi_prefixes") or [])]
-            jkws = [str(x).lower().strip() for x in (p.get("journal_keywords") or []) if x]
-            ymin = int(p.get("year_min") or 0)
-            ymax = int(p.get("year_max") or 9999)
-            year_ok = (not year) or (ymin <= year <= ymax)
-            if not year_ok:
-                continue
-            by_pfx = bool(pfx and pfx in pfxs)
-            by_j = bool(jlow and any(k in jlow for k in jkws))
-            by_nodoi = bool(not doi and p.get("supports_no_doi") and p.get("_section") == "aggregators")
-            if by_pfx or by_j or by_nodoi:
-                matched[p.get("name") or p.get("key") or "Portal"].append(r)
-                hit = True
-        if not hit:
+        rec_issns = {x for x in (_norm_issn(r.get("issn")), _norm_issn(r.get("eissn"))) if x}
+
+        # 1) Exact local journal-list match (ISSN first, then exact normalized journal title)
+        j_hit = None
+        for issn in rec_issns:
+            for cand in by_issn.get(issn, []):
+                if (not year) or (cand["year_min"] <= year <= cand["year_max"]):
+                    j_hit = cand
+                    break
+            if j_hit:
+                break
+        if not j_hit and jlow:
+            for cand in by_jname.get(jlow, []):
+                if (not year) or (cand["year_min"] <= year <= cand["year_max"]):
+                    j_hit = cand
+                    break
+        if j_hit:
+            matched[j_hit["database"]].append(r)
+            continue
+
+        # 2) Bucket & preset library_portals evaluation (reusing ledger.evaluate_holding)
+        cur_b = str(r.get("current_bucket") or "")
+        if not doi or cur_b == "B_AGG" or r.get("skip_b2_direct"):
+            matched[default_agg].append(r)
+            continue
+        if cur_b == "B3" or (cur_b == "CF_PENDING" and pfx in carsi_pfx):
+            matched[f"CARSI ({r.get('publisher') or pfx})"].append(r)
+            continue
+        h = evaluate_holding(r, preset)
+        if h.get("skip_b2_direct"):
+            matched[default_agg].append(r)
+        elif h.get("holding_portal") and h["holding_portal"] in by_key:
+            p = by_key[h["holding_portal"]]
+            matched[p.get("name") or p.get("key") or "Portal"].append(r)
+        elif pfx in carsi_pfx:
+            matched[f"CARSI ({r.get('publisher') or pfx})"].append(r)
+        else:
             unmatched += 1
-    return {
+
+    exported = export_channel_bibs(matched, export_dir) if export_dir else []
+    res: dict[str, Any] = {
         "total_checked": len(recs),
         "unmatched": unmatched,
         "portal_hits": {k: len(v) for k, v in sorted(matched.items(), key=lambda kv: (-len(kv[1]), kv[0]))},
     }
+    if export_dir:
+        res["exported_bibs"] = exported
+    return res
+
+
+def _write_reconciliation_md(
+    out_path: Path, packet_dir: Path, total_rows: int, counts: Counter[str],
+    ch_stats: dict[str, Counter[str]], needs_review: list[dict[str, Any]], master_terminated: int,
+) -> None:
+    raw_sum = counts["raw_success"] + counts["raw_failed"] + counts["raw_deferred"]
+    ch_lines = [
+        f"| {ch} | {c['success']} | {c['failed']} | {c['deferred']} |"
+        for ch, c in sorted(ch_stats.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+    ] or ["| （无） | 0 | 0 | 0 |"]
+    rev_lines = [
+        f"- `{x['uid']}` [{x['status']}] {x.get('reason', '')} — {x.get('title', '')[:80]}"
+        for x in needs_review[:50]
+    ] or ["- （无人工复核项）"]
+    md = f"""# 交付包回流验收对账单（RECONCILIATION）
+
+> 验收时间：{_now_iso()} ｜ 交付包：`{packet_dir}`
+
+## 1. 三态对账与入账汇总
+| 指标 | 数量 |
+|---|---:|
+| 交付包总记录数 | {total_rows} |
+| 原始三态合计（成功 {counts['raw_success']} + 失败 {counts['raw_failed']} + 暂缓 {counts['raw_deferred']}） | {raw_sum}（{'PASS' if raw_sum == total_rows else 'MISMATCH'}） |
+| 独立 PyMuPDF 验真新入账 | {counts['newly_rescued']} |
+| 已入账重复跳过 | {counts['already_rescued_skipped']} |
+| 验真拦截（退回 `needs_review`） | {counts['verify_rejected']} |
+| 同步回写主账本终态（`--update-master`） | {master_terminated} |
+
+## 2. 按渠道分布
+| 渠道 | 成功 | 失败 | 暂缓 |
+|---|---:|---:|---:|
+{chr(10).join(ch_lines)}
+
+## 3. 需人工复核列表（最多显示前 50 条）
+{chr(10).join(rev_lines)}
+"""
+    out_path.write_text(md, encoding="utf-8")
 
 
 def ingest_delivery_packet(
@@ -197,6 +349,7 @@ def ingest_delivery_packet(
     bucket: str = "EGO",
     receipt_dir: Path | None = None,
     strict_first_page: bool = False,
+    update_master: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     res_file = packet_dir / "results.jsonl"
@@ -205,12 +358,15 @@ def ingest_delivery_packet(
     rows = [json.loads(l) for l in res_file.read_text(encoding="utf-8-sig").splitlines() if l.strip()]
 
     led = Ledger(state_dir)
-    master = {r["uid"]: r for r in led.load_master()} if led.master_path.is_file() else {}
+    master_list = led.load_master() if led.master_path.is_file() else []
+    master = {r["uid"]: r for r in master_list}
     already_rescued = led.rescued_uids()
 
     counts: Counter[str] = Counter()
+    ch_stats: dict[str, Counter[str]] = defaultdict(Counter)
     reconciled: list[dict[str, Any]] = []
     needs_review: list[dict[str, Any]] = []
+    terminal_uids: set[str] = set()
     ts = _now_iso()
 
     for row in rows:
@@ -229,6 +385,8 @@ def ingest_delivery_packet(
         }
         ch_list = row.get("channels_attempted") or ([row.get("channel")] if row.get("channel") else [])
         channel_str = ",".join(str(c) for c in ch_list if c) or bucket
+        ch_key = str(row.get("channel") or channel_str)
+        ch_stats[ch_key][st] += 1
 
         if st == "success":
             rel_pdf = str(row.get("pdf_path") or f"pdfs/{uid}.pdf").replace("\\", "/")
@@ -276,11 +434,16 @@ def ingest_delivery_packet(
         else:
             counts[f"logged_{st}"] += 1
             reason = str(row.get("failure_reason") or "").strip()
-            stage = "institution_no_subscription" if (st == "failed" and any(k in reason.lower() for k in ("无订阅", "无权限", "purchase", "not entitled"))) else (
-                "site_403_or_challenge" if any(k in reason.lower() for k in ("403", "cloudflare", "验证", "限流")) else (
-                    "pdf_entry_unrecognized" if st == "failed" else "deferred_ego_packet"
+            low_r = reason.lower()
+            stage = "institution_no_subscription" if (st == "failed" and any(k in low_r for k in ("无订阅", "无权限", "purchase", "not entitled"))) else (
+                "aggregator_miss" if (st == "failed" and any(k in low_r for k in ("未收录", "查无", "aggregator_miss", "not found in ebsco"))) else (
+                    "site_403_or_challenge" if any(k in low_r for k in ("403", "cloudflare", "验证", "限流")) else (
+                        "pdf_entry_unrecognized" if st == "failed" else "deferred_ego_packet"
+                    )
                 )
             )
+            if st == "failed" and stage in ("institution_no_subscription", "aggregator_miss"):
+                terminal_uids.add(uid)
             if not dry_run:
                 led.record_attempt({
                     "uid": uid, "cite_key": rec["cite_key"], "doi": rec["doi"], "bucket": bucket, "wave": bucket,
@@ -288,6 +451,17 @@ def ingest_delivery_packet(
                     "pages": 0, "ts": ts,
                 })
             reconciled.append({"uid": uid, "status": st, "fail_stage": stage, "reason": reason[:140]})
+
+    master_terminated = 0
+    if update_master and not dry_run and master_list and terminal_uids:
+        for r in master_list:
+            canon = r.get("canonical_uid") or r["uid"]
+            if (r["uid"] in terminal_uids or canon in terminal_uids) and r["uid"] not in already_rescued and canon not in already_rescued:
+                if not r.get("terminal"):
+                    r["terminal"] = True
+                    if r["uid"] == canon:
+                        master_terminated += 1
+        led.save_master(master_list)
 
     out_receipt = receipt_dir or (packet_dir / "_ingest_receipt")
     if not dry_run:
@@ -298,12 +472,16 @@ def ingest_delivery_packet(
         (out_receipt / "needs_review.jsonl").write_text(
             "\n".join(json.dumps(x, ensure_ascii=False) for x in needs_review) + ("\n" if needs_review else ""), encoding="utf-8"
         )
+        _write_reconciliation_md(
+            out_receipt / "RECONCILIATION.md", packet_dir, len(rows), counts, ch_stats, needs_review, master_terminated,
+        )
 
     raw_sum = counts["raw_success"] + counts["raw_failed"] + counts["raw_deferred"]
     return {
         "packet_dir": str(packet_dir), "dry_run": dry_run, "total_rows": len(rows),
         "three_state_sum_ok": raw_sum == len(rows),
         "counts": dict(counts), "needs_review_count": len(needs_review),
+        "master_terminated": master_terminated,
         "receipt_dir": str(out_receipt),
     }
 
@@ -326,11 +504,15 @@ def main() -> None:
     p_ing.add_argument("--bucket", default="EGO")
     p_ing.add_argument("--receipt-dir", default="")
     p_ing.add_argument("--strict-first-page", action="store_true")
+    p_ing.add_argument("--update-master", action="store_true", help="Sync confirmed terminal failures back to triage_master.json")
     p_ing.add_argument("--dry-run", action="store_true")
 
-    p_mh = sub.add_parser("match-holdings", help="Match pending records against `library_portals` in local preset.")
+    p_mh = sub.add_parser("match-holdings", help="Match pending records against `library_portals` and optional CSV/JSON journal list.")
     p_mh.add_argument("--preset", required=True, help="Local preset JSON containing `library_portals`")
     p_mh.add_argument("--state-dir", default="", help="Workspace _state/ dir (reads pending non-rescued records)")
+    p_mh.add_argument("--buckets", default="", help="Optional comma-separated buckets filter (e.g. B_AGG,A3,B3,CF_PENDING)")
+    p_mh.add_argument("--journal-list", action="append", default=[], help="Optional local CSV/JSON journal holdings table(s)")
+    p_mh.add_argument("--export-dir", default="", help="Optional output dir to export per-channel sub-.bib files")
     p_mh.add_argument("--bib", action="append", default=[], help="Or one or more .bib paths")
     args = ap.parse_args()
 
@@ -346,7 +528,7 @@ def main() -> None:
         res = ingest_delivery_packet(
             Path(args.packet_dir), Path(args.state_dir), Path(args.staging_dir),
             bucket=args.bucket, receipt_dir=(Path(args.receipt_dir) if args.receipt_dir else None),
-            strict_first_page=args.strict_first_page, dry_run=args.dry_run,
+            strict_first_page=args.strict_first_page, update_master=args.update_master, dry_run=args.dry_run,
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
     elif args.cmd == "match-holdings":
@@ -356,10 +538,20 @@ def main() -> None:
         elif args.state_dir:
             led = Ledger(args.state_dir)
             done = led.rescued_uids()
-            recs = [r for r in led.load_master() if r["uid"] not in done and not r.get("terminal") and r["uid"] == r.get("canonical_uid", r["uid"])]
+            want_b = {b.strip().upper() for b in args.buckets.split(",") if b.strip()}
+            recs = [
+                r for r in led.load_master()
+                if r["uid"] not in done and not r.get("terminal") and r["uid"] == r.get("canonical_uid", r["uid"])
+                and (not want_b or str(r.get("current_bucket") or "").upper() in want_b)
+            ]
         else:
             raise ValueError("Provide --state-dir or --bib")
-        print(json.dumps(match_holdings_records(recs, preset), ensure_ascii=False, indent=2))
+        j_entries: list[dict[str, Any]] = []
+        for jp in args.journal_list:
+            if Path(jp).is_file():
+                j_entries.extend(_load_journal_list(Path(jp)))
+        exp_dir = Path(args.export_dir) if args.export_dir else None
+        print(json.dumps(match_holdings_records(recs, preset, j_entries, exp_dir), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

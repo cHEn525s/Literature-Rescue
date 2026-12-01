@@ -108,6 +108,25 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
     rescued_keys: set[str] = set()
     new_ok, still_miss = 0, 0
 
+    # Pre-verify all staged PDFs for this group so any mismatches are reported together
+    verified_cache: dict[str, tuple[int, str, str, str]] = {}
+    bad_pdfs: list[str] = []
+    for rec in tm_recs:
+        uid = rec["uid"]
+        canon_uid = rec.get("canonical_uid") or uid
+        rrec = rr_by_uid.get(uid) or rr_by_uid.get(canon_uid)
+        if rrec:
+            pdf_src = rrec.get("staging_pdf") or rrec.get("pdf_path") or rrec.get("pdf") or ""
+            ok, pg, vm, vn, rej = verify_pdf(pdf_src, rec, strict_first_page=strict_first_page)
+            if not ok:
+                bad_pdfs.append(f"{uid} ({rej}): {pdf_src}")
+            else:
+                verified_cache[uid] = (pg, vm, vn, pdf_src)
+    if bad_pdfs:
+        raise RuntimeError(
+            f"Group {grp}: {len(bad_pdfs)} staged PDF(s) failed verify_pdf:\n  - " + "\n  - ".join(bad_pdfs)
+        )
+
     for rec in tm_recs:
         uid = rec["uid"]
         canon_uid = rec.get("canonical_uid") or uid
@@ -115,10 +134,7 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
         r, seq, excel_doi = m["row"], m["seq"], m["doi"]
         rrec = rr_by_uid.get(uid) or rr_by_uid.get(canon_uid)
         if rrec:
-            pdf_src = rrec.get("staging_pdf") or rrec.get("pdf_path") or rrec.get("pdf") or ""
-            ok, pg, vm, vn, rej = verify_pdf(pdf_src, rec, strict_first_page=strict_first_page)
-            if not ok:
-                raise RuntimeError(f"Staging PDF failed verify_pdf: {uid} ({rej})")
+            pg, vm, vn, pdf_src = verified_cache[uid]
             rdoi = (rrec.get("doi") or "").strip()
             if not excel_doi and rdoi:
                 ws.cell(r, cols["doi"]).value = rdoi
@@ -205,7 +221,9 @@ def deliver_group(entry: dict[str, Any], tm_recs: list[dict[str, Any]],
         "bib_file": bib_name, "log_rows": len(grp_logs), "status": "PASS" if ok_eq else "FAIL",
     }
 
-def verify_delivered_group(entry: dict[str, Any], input_missing: int, out_root: Path) -> dict[str, Any]:
+def verify_delivered_group(
+    entry: dict[str, Any], input_missing: int, out_root: Path, strict_first_page: bool = False,
+) -> dict[str, Any]:
     """Independently audit delivered 4-piece bundle on disk without modifying files."""
     grp = entry["group"]
     out_dir = out_root / entry.get("delivery_name", f"交付{grp}-rescue")
@@ -240,7 +258,11 @@ def verify_delivered_group(entry: dict[str, Any], input_missing: int, out_root: 
             rel = str(ws1.cell(r, pdf_col).value or "").strip()
             seen_rels.add(rel)
             fp = out_dir / rel.replace("/", os.sep)
-            ok, _, _, _, rej = verify_pdf(fp)
+            rec_hint = {
+                "doi": str(ws1.cell(r, c1["doi"]).value or "").strip() if "doi" in c1 else "",
+                "title": str(ws1.cell(r, c1["title"]).value or "").strip() if "title" in c1 else "",
+            }
+            ok, _, _, _, rej = verify_pdf(fp, rec_hint, strict_first_page=strict_first_page)
             if not rel.startswith("正文 PDF/") or not ok:
                 errs.append(f"row_{r}_bad_pdf:{rel}({rej})")
         else:
@@ -284,28 +306,40 @@ def verify_delivered_group(entry: dict[str, Any], input_missing: int, out_root: 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Multi-folder 4-deliverable generator & dual reconciler.")
-    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--manifest", default="", help="Optional manifest JSON (defaults to <state-dir>/manifest.json)")
     ap.add_argument("--state-dir", required=True)
     ap.add_argument("--out-root", required=True)
     ap.add_argument("--verify-only", action="store_true", help="Independently audit delivered outputs on disk without writing deliverables")
     ap.add_argument("--strict-first-page", action="store_true", help="Enforce strict first-page DOI/title identity check during delivery")
     args = ap.parse_args()
     sd, out_root = Path(args.state_dir), Path(args.out_root)
-    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8-sig"))
+    manifest_path = Path(args.manifest) if args.manifest else (sd / "manifest.json")
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Manifest not found: {manifest_path}. Pass --manifest or run Stage 0 triage_runner.py.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     tm = json.loads((sd / "triage_master.json").read_text(encoding="utf-8"))
     tm_by_grp: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for x in tm:
         tm_by_grp[x["group"]].append(x)
 
     if args.verify_only:
-        rows = [verify_delivered_group(e, len(tm_by_grp[e["group"]]), out_root) for e in manifest]
+        rows = [
+            verify_delivered_group(e, len(tm_by_grp[e["group"]]), out_root, strict_first_page=args.strict_first_page)
+            for e in manifest
+        ]
     else:
-        rr = {r["uid"]: r for r in (json.loads(l) for l in (sd / "rescued_registry.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())}
+        rr_path = sd / "rescued_registry.jsonl"
+        al_path = sd / "attempt_log.jsonl"
+        rr = {
+            r["uid"]: r
+            for r in (json.loads(l) for l in (rr_path.read_text(encoding="utf-8").splitlines() if rr_path.is_file() else []) if l.strip())
+        }
         al_by_uid: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for l in (sd / "attempt_log.jsonl").read_text(encoding="utf-8").splitlines():
-            if l.strip():
-                a = json.loads(l)
-                al_by_uid[a["uid"]].append(a)
+        if al_path.is_file():
+            for l in al_path.read_text(encoding="utf-8").splitlines():
+                if l.strip():
+                    a = json.loads(l)
+                    al_by_uid[a["uid"]].append(a)
         rows = [deliver_group(e, tm_by_grp[e["group"]], rr, al_by_uid, out_root, strict_first_page=args.strict_first_page) for e in manifest]
 
     csv_path = out_root / "final_reconciliation.csv"

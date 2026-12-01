@@ -83,13 +83,15 @@ def extract_pdf_candidates(html: str, base_url: str, doi: str) -> list[str]:
                 cands.append(p)
     return cands[:3]
 
-def save_and_verify(content: bytes, out_dir: Path, rec: dict[str, Any]) -> tuple[bool, int, str, str, str, str]:
+def save_and_verify(
+    content: bytes, out_dir: Path, rec: dict[str, Any], strict_first_page: bool = False,
+) -> tuple[bool, int, str, str, str, str]:
     if content[:5] != b"%PDF-" or len(content) < 10240:
         return False, 0, "", "", "", "not_pdf"
     out_dir.mkdir(parents=True, exist_ok=True)
     fp = out_dir / f"{rec['uid']}_{safe_filename_part(rec.get('doi') or rec.get('cite_key', 'paper'))}.pdf"
     fp.write_bytes(content)
-    ok, pg, vm, vn, rej = verify_pdf(fp, rec)
+    ok, pg, vm, vn, rej = verify_pdf(fp, rec, strict_first_page=strict_first_page)
     if ok:
         return True, pg, vm, vn, str(fp), ""
     fp.unlink(missing_ok=True)
@@ -173,15 +175,29 @@ def run_queue(args: argparse.Namespace) -> None:
     today_total = int(usage["total_rescued"])
     today_pub = defaultdict(int, usage["by_publisher"])
 
-    pending = [r for r in queue if r["uid"] not in done and r["uid"] not in rescued and norm_doi(r.get("doi")) and r["uid"] == r.get("canonical_uid", r["uid"])]
+    raw_pending = [r for r in queue if r["uid"] not in done and r["uid"] not in rescued and norm_doi(r.get("doi")) and r["uid"] == r.get("canonical_uid", r["uid"])]
+    skipped_unsub = 0
+    if args.mode == "campus":
+        pending = []
+        for r in raw_pending:
+            if r.get("skip_b2_direct"):
+                skipped_unsub += 1
+            else:
+                pending.append(r)
+    else:
+        pending = raw_pending
     schedule = pending if args.no_interleave else interleave_by_publisher(pending)
     if args.dry_run:
         print(json.dumps({
             "dry_run": True, "mode": args.mode, "bucket": bucket, "pending": len(schedule),
+            "skipped_not_subscribed_direct": skipped_unsub,
             "interleaved_preview": [(r["uid"], r.get("publisher") or "Other") for r in schedule[:10]],
             "today_usage": usage, "pacing": p,
         }, ensure_ascii=False, indent=2))
         return
+
+    if args.mode == "webvpn" and (not args.cookie_file or not Path(args.cookie_file).is_file()):
+        raise RuntimeError("WebVPN mode requires an existing --cookie-file. Run `scansci-pdf login --login-type webvpn` first.")
 
     convert = (lambda u: u)
     if args.mode == "webvpn":
@@ -196,6 +212,8 @@ def run_queue(args: argparse.Namespace) -> None:
     last_pub_at: dict[str, float] = {}
     req_count, next_breather_at, run_ok = 0, p["breather_n"], 0
     quota_stopped = False
+    net_err_streak, net_tripped = 0, False
+    strict_fp = bool(getattr(args, "strict_first_page", False))
 
     for rec in schedule:
         pub = rec.get("publisher") or "Other"
@@ -218,8 +236,15 @@ def run_queue(args: argparse.Namespace) -> None:
             if wait > 0:
                 time.sleep(wait)
         landing = rec.get("canon_url") or resolve_landing(doi)
+        r = None
+        net_err = ""
         while True:
-            r = sess.get(convert(landing), timeout=(12, 30), allow_redirects=True)
+            try:
+                r = sess.get(convert(landing), timeout=(12, 30), allow_redirects=True)
+            except requests.RequestException as exc:
+                net_err = str(exc)[:140]
+                last_pub_at[pub] = time.monotonic()
+                break
             req_count += 1
             last_pub_at[pub] = time.monotonic()
             if args.mode == "webvpn" and is_cas_redirect(r):
@@ -230,6 +255,16 @@ def run_queue(args: argparse.Namespace) -> None:
                 time.sleep(p["cooldown_sec"])
                 continue
             break
+        if r is None:
+            net_err_streak += 1
+            done[uid] = {"uid": uid, "doi": doi, "status": "deferred", "fail_stage": "network_error", "fail_reason": net_err, "ts": ts}
+            _record_ledger(led, bucket, args.mode, rec, done[uid])
+            if run_ok == 0 and net_err_streak >= 5:
+                net_tripped = True
+                print("[NETWORK STOP] 5 consecutive network errors with 0 success; run probe_network.py to check connectivity.", flush=True)
+                break
+            continue
+        net_err_streak = 0
         st["tried"] += 1
         if r.status_code in (429, 503):
             st["backoff"] = True
@@ -245,10 +280,14 @@ def run_queue(args: argparse.Namespace) -> None:
             saved = False
             for pu in extract_pdf_candidates(r.text, landing, doi)[:2]:
                 time.sleep(random.uniform(dmin, dmax))
-                pr = sess.get(convert(pu), timeout=(12, 35), allow_redirects=True)
+                try:
+                    pr = sess.get(convert(pu), timeout=(12, 35), allow_redirects=True)
+                except requests.RequestException:
+                    last_pub_at[pub] = time.monotonic()
+                    continue
                 req_count += 1
                 last_pub_at[pub] = time.monotonic()
-                ok, pg, vm, vn, fp, err = save_and_verify(pr.content, Path(args.staging_dir) / pub, rec)
+                ok, pg, vm, vn, fp, err = save_and_verify(pr.content, Path(args.staging_dir) / pub, rec, strict_first_page=strict_fp)
                 if ok:
                     done[uid] = {"uid": uid, "doi": doi, "status": "success", "staging_pdf": fp, "pages": pg, "verify_method": vm, "version_note": vn, "ts": ts}
                     saved = True
@@ -275,7 +314,12 @@ def run_queue(args: argparse.Namespace) -> None:
             time.sleep(p["breather_sec"])
         else:
             time.sleep(random.uniform(dmin, dmax))
-    print(f"Done: ok={run_ok} (today={today_total}/{p['daily_cap']}) quota_stopped={quota_stopped} total_logged={len(done)}")
+    routed = led.route_failures(bucket, preset) if (led and not getattr(args, "no_route", False) and not net_tripped) else {}
+    print(json.dumps({
+        "mode": args.mode, "bucket": bucket, "ok": run_ok, "today": f"{today_total}/{p['daily_cap']}",
+        "quota_stopped": quota_stopped, "net_tripped": net_tripped,
+        "skipped_not_subscribed_direct": skipped_unsub, "total_logged": len(done), "routed": routed,
+    }, ensure_ascii=False))
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Gentle interleaved Campus-IP / WebVPN batch runner.")
@@ -297,6 +341,8 @@ def main() -> None:
     ap.add_argument("--max-per-publisher-day", type=int, default=None, help="Per-publisher daily cap (default: 45)")
     ap.add_argument("--max-per-run", type=int, default=None, help="Max rescued per session run (default: 60)")
     ap.add_argument("--no-interleave", action="store_true", help="Disable cross-publisher round-robin interleaving")
+    ap.add_argument("--strict-first-page", action="store_true", help="Require first-page DOI/title match")
+    ap.add_argument("--no-route", action="store_true", help="Skip ledger.route_failures() after run")
     ap.add_argument("--dry-run", action="store_true", help="Inspect interleaved schedule & quotas without fetching")
     run_queue(ap.parse_args())
 

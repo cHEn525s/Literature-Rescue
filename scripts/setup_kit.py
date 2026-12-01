@@ -23,7 +23,10 @@ SKILLS = ("lit-rescue-triage", "lit-rescue-execute", "lit-rescue-deliver")
 REQUIRED_PKGS = ("scansci_pdf", "pymupdf", "openpyxl", "requests")
 
 def _probe_python(py_path: Path) -> dict[str, Any] | None:
-    if not py_path.is_file() or "windowsapps" in str(py_path).lower():
+    try:
+        if not py_path.is_file() or "windowsapps" in str(py_path).lower():
+            return None
+    except OSError:
         return None
     code = (
         "import importlib, json, sys; "
@@ -51,13 +54,21 @@ def discover_python() -> dict[str, Any] | None:
     home = Path.home()
     cands: list[Path] = []
     if os.name == "nt":
-        cands.append(home / ".scansci-pdf" / "venv" / "Scripts" / "python.exe")
+        cands.extend([
+            REPO_ROOT / ".venv" / "Scripts" / "python.exe",
+            REPO_ROOT.parent / ".venv" / "Scripts" / "python.exe",
+            home / ".scansci-pdf" / "venv" / "Scripts" / "python.exe",
+        ])
         local_py = os.environ.get("LOCALAPPDATA", "")
         if local_py:
             for p in sorted(glob.glob(os.path.join(local_py, "Programs", "Python", "Python3*", "python.exe")), reverse=True):
                 cands.append(Path(p))
     else:
-        cands.append(home / ".scansci-pdf" / "venv" / "bin" / "python")
+        cands.extend([
+            REPO_ROOT / ".venv" / "bin" / "python",
+            REPO_ROOT.parent / ".venv" / "bin" / "python",
+            home / ".scansci-pdf" / "venv" / "bin" / "python",
+        ])
     cands.append(Path(sys.executable))
 
     seen: set[str] = set()
@@ -77,11 +88,20 @@ def discover_python() -> dict[str, Any] | None:
     return best
 
 def _runtime_note(py_exe: str) -> str:
+    outside = False
+    try:
+        Path(py_exe).resolve().relative_to(REPO_ROOT.parent.resolve())
+    except ValueError:
+        outside = True
+    sandbox_tip = (
+        "\n> - 跨 Agent 沙箱提示：该解释器位于工作区外；在沙箱受限的 Agent（如 AGY）中执行需放行单条命令沙箱，或在工作区根目录下创建 `.venv` 即可沙箱内直跑。"
+        if outside else ""
+    )
     return (
         f"\n> **本机安装根目录**：`{REPO_ROOT}`\n"
         f"> - 脚本目录：`{REPO_ROOT / 'scripts'}`\n"
         f"> - 本地学校预设：`{REPO_ROOT / 'presets' / 'my_school.local.json'}`\n"
-        f"> - 已验证 Python 3.11+ 解释器：`{py_exe}`\n\n"
+        f"> - 已验证 Python 3.11+ 解释器：`{py_exe}`{sandbox_tip}\n\n"
     )
 
 def _inject_note(md_path: Path, note: str) -> None:

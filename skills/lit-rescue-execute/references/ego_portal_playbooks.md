@@ -49,10 +49,19 @@
   - `/doi/pdf/{doi}` 返回 403 时，优先在浏览器标签页打开 `/doi/pdfdirect/{doi}`；若 `document.contentType === "application/pdf"`，直接保存该响应并过 PyMuPDF 验真。
   - 国内高校对 `10.1089`（Mary Ann Liebert）与 `10.1177`（SAGE）优先检查 `sage.cnpereading.com` 镜像通道。
 
-### 3. NSTL 回溯库与其他国内开放回溯平台
+### 3. CARSI 联邦认证平台（`B3` 推荐统一走 `ego-browser` 人机协同）
+- **适用范围**：ScienceDirect / Wiley / Springer / Nature / Taylor & Francis / SAGE / IEEE / ASCE 等支持 CARSI 的平台（尤其是 Cloudflare 防护较严的 Wiley / Taylor & Francis，或校外/分流未覆盖时）。
+- **标准操作流**：
+  1. 先用 `packet_helper.py match-holdings --buckets B3,CF_PENDING --export-dir <目录>` 按平台切分子 `.bib` 并通过 `export-brief` 派单；
+  2. 打开该平台第 1 篇探针论文落地页 → 点击 `Access through your institution` / `Institutional Login` → 选择 `CARSI` 并搜索选择本校；
+  3. 跳转至学校统一身份认证（IdP）登录页或弹出 Cloudflare 验证时，**立即暂停并在聊天中通知用户手动完成登录/验证**；
+  4. 用户回复登录完成后，确认页面出现本校机构横幅并复用同一浏览器会话低频串行收割该平台剩余条目（单篇间隔 `12–22s`，单平台日限 `45–50` 篇）；
+  5. 若页面已明确显示本校机构横幅但该期刊/卷期仍提示无全文，按“真·机构无订购”标 `failed`（`institution_no_subscription`），连续 2 篇代表刊如此即整平台止损，**不再转 B4 WebVPN**。
+
+### 4. NSTL 回溯库与其他国内开放回溯平台
 - 探针必须走到**文章级下载按钮**为止：部分 NSTL 入口校园 IP 可查题录摘要，但点击全文跳转至文献传递（`qwwx.nstl.gov.cn`）而非直接 PDF；确认无直接下载链路时应整批记 `deferred` 并注明需走文献传递，避免空转。
 
-### 4. OA 兜底补漏（不替代原渠道结论）
+### 5. OA 兜底补漏（不替代原渠道结论）
 - 渠道探针失败或无 PDF 的有 DOI 条目，可顺手批量查一次 Unpaywall / EuropePMC（仅拉取非 Cloudflare 拦截的开放存档，如 HAL、JMIR、PMC、机构仓储）。命中时在 `results.jsonl` 记为成功，并注明「原渠道失败 + OA 兜底成功」。
 
 ---

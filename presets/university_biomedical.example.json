@@ -125,11 +125,26 @@
     ]
   },
   "channels": {
+    "pure_oa_prefixes": [
+      "10.3390",
+      "10.3389",
+      "10.1371",
+      "10.1186",
+      "10.1155",
+      "10.7554",
+      "10.7759",
+      "10.1101",
+      "10.48550"
+    ],
     "scihub_active_mirrors": [
       "https://sci-hub.vg",
       "https://sci-hub.st",
       "https://sci-hub.al",
       "https://sci-hub.ee"
+    ],
+    "libgen_mirrors": [
+      "https://libgen.li",
+      "https://libgen.gs"
     ],
     "carsi_platforms": [
       "sciencedirect",

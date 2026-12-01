@@ -119,37 +119,66 @@ def run_b1(args: argparse.Namespace, fetch_fn=None) -> dict[str, Any]:
 
     counts: Counter[str] = Counter()
     done_n = 0
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(_task, rec) for rec in queue]
-        for fut in as_completed(futs):
-            rec, res = fut.result()
-            ts = _now_iso()
-            if res["status"] == "success":
-                led.record_rescue({
-                    "uid": rec["uid"], "doi": norm_doi(rec.get("doi")), "title": rec.get("title", ""),
-                    "group": rec.get("group", ""), "cite_key": rec.get("cite_key", ""),
-                    "publisher": rec.get("publisher") or "Elsevier",
-                    "bucket": "B1", "wave": "B1", "source": "ElsevierAPI",
-                    "staging_pdf": res["staging_pdf"], "pdf_path": res["staging_pdf"],
-                    "pages": res["pages"], "verify_method": res["verify_method"],
-                    "version_note": res["version_note"], "ts": ts,
-                })
-            led.record_attempt({
-                "uid": rec["uid"], "cite_key": rec.get("cite_key", ""), "doi": norm_doi(rec.get("doi")),
-                "bucket": "B1", "wave": "B1", "channel": "elsevier_api",
-                "status": res["status"], "fail_stage": res.get("fail_stage", ""),
-                "fail_reason": res.get("fail_reason", ""), "pages": res.get("pages", 0), "ts": ts,
-            })
-            counts[res["status"]] += 1
-            done_n += 1
-            if done_n < len(queue) and done_n % breather_n == 0 and breather_sec > 0:
-                print(f"[B1 BREATHER] {done_n}/{len(queue)} processed; resting {breather_sec}s...", flush=True)
-                time.sleep(breather_sec)
+    preflight_tripped = False
+    early_miss_streak = 0
+    preflight_limit = max(0, int(getattr(args, "preflight_fail_limit", 3)))
 
-    routed = {} if args.no_route else led.route_failures("B1")
+    def _consume_result(rec: dict[str, Any], res: dict[str, Any]) -> None:
+        nonlocal done_n, early_miss_streak, preflight_tripped
+        ts = _now_iso()
+        if res["status"] == "success":
+            early_miss_streak = 0
+            led.record_rescue({
+                "uid": rec["uid"], "doi": norm_doi(rec.get("doi")), "title": rec.get("title", ""),
+                "group": rec.get("group", ""), "cite_key": rec.get("cite_key", ""),
+                "publisher": rec.get("publisher") or "Elsevier",
+                "bucket": "B1", "wave": "B1", "source": "ElsevierAPI",
+                "staging_pdf": res["staging_pdf"], "pdf_path": res["staging_pdf"],
+                "pages": res["pages"], "verify_method": res["verify_method"],
+                "version_note": res["version_note"], "ts": ts,
+            })
+        elif counts["success"] == 0 and res.get("fail_stage") in ("institution_no_subscription", "network_error"):
+            early_miss_streak += 1
+        led.record_attempt({
+            "uid": rec["uid"], "cite_key": rec.get("cite_key", ""), "doi": norm_doi(rec.get("doi")),
+            "bucket": "B1", "wave": "B1", "channel": "elsevier_api",
+            "status": res["status"], "fail_stage": res.get("fail_stage", ""),
+            "fail_reason": res.get("fail_reason", ""), "pages": res.get("pages", 0), "ts": ts,
+        })
+        counts[res["status"]] += 1
+        done_n += 1
+        if preflight_limit and counts["success"] == 0 and early_miss_streak >= preflight_limit:
+            preflight_tripped = True
+
+    # Run first `preflight_limit` items serially to trip fast if VPN/campus entitlement is off
+    probe_n = min(len(queue), preflight_limit) if preflight_limit else 0
+    for rec in queue[:probe_n]:
+        _, res = _task(rec)
+        _consume_result(rec, res)
+        if preflight_tripped:
+            print(
+                f"[B1 PREFLIGHT STOP] First {early_miss_streak} papers failed with 0 success; "
+                "run probe_network.py to verify campus/EasyConnect Elsevier entitlement.",
+                flush=True,
+            )
+            break
+
+    if not preflight_tripped and len(queue) > probe_n:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_task, rec) for rec in queue[probe_n:]]
+            for fut in as_completed(futs):
+                rec, res = fut.result()
+                _consume_result(rec, res)
+                if done_n < len(queue) and done_n % breather_n == 0 and breather_sec > 0:
+                    print(f"[B1 BREATHER] {done_n}/{len(queue)} processed; resting {breather_sec}s...", flush=True)
+                    time.sleep(breather_sec)
+
+    routed = {} if (args.no_route or preflight_tripped) else led.route_failures("B1", preset)
     return {
-        "bucket": "B1", "processed": len(queue), "remaining_pending": max(0, len(full_queue) - len(queue)),
-        "quota_stopped": len(full_queue) > len(queue), "counts": dict(counts), "routed": routed,
+        "bucket": "B1", "processed": done_n, "remaining_pending": max(0, len(full_queue) - done_n),
+        "quota_stopped": (not preflight_tripped) and len(full_queue) > len(queue),
+        "preflight_tripped": preflight_tripped,
+        "counts": dict(counts), "routed": routed,
     }
 
 
@@ -168,6 +197,7 @@ def main() -> None:
     ap.add_argument("--max-per-publisher-day", type=int, default=None, help="Daily cap per publisher (default: 45)")
     ap.add_argument("--max-per-run", type=int, default=None, help="Max papers per session run (default: 60)")
     ap.add_argument("--strict-first-page", action="store_true", help="Enforce strict first-page DOI/title verification")
+    ap.add_argument("--preflight-fail-limit", type=int, default=3, help="Stop fast if first N papers fail with 0 success (0=off)")
     ap.add_argument("--no-route", action="store_true", help="Skip ledger.route_failures('B1') after run")
     ap.add_argument("--dry-run", action="store_true", help="Report B1 pending & quota budget without calling API")
     print(json.dumps(run_b1(ap.parse_args()), ensure_ascii=False, indent=2))
