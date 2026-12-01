@@ -1,4 +1,4 @@
-# Lit Rescue Kit — Agent 协作与低 Token 铁律
+# Literature-Rescue — Agent 协作与低 Token 铁律
 
 本仓库为跨 Agent（**DSH / Codex / AGY / Claude Code**）通用的学术文献批量分桶获取、质检与双口径对账工作流套件。所有 Agent 执行文献任务时必须遵守以下核心原则：
 
@@ -19,7 +19,7 @@
 ## 3. 桶内锁死单通道、双引擎分层与终态红线
 - **禁止桶内盲目溢出**：不要对未分桶清单跑 `fastest` 20 源竞速；2023–2026 新文严禁空跑灰源。
 - **B2 终态硬红线**：仅当页面**明确识别出本校机构身份且仍无全文**时才允许标 `institution_no_subscription` 终态；未识别机构身份一律标 `campus_not_recognized` 路由给 `B3`/`B4`。`ledger.py route-failures` 严格按 `(uid, bucket)` 匹配且不误杀 `deferred` 待复核项。
-- **双引擎人机协同 + 反爬合规**：HTTP 快车道（多社轮转）单出版商前 2 篇连续 403/CF 立刻止损；Tier 2 **首选 `ego-browser`（`ego-lite`）对话式人机协同**（参考 `skills/lit-rescue-execute/references/ego_portal_playbooks.md`，配合 `scripts/packet_helper.py` 馆藏匹配/派单/交付包回流；按渠道逐个推进 `10–22s`，遇登录/验证直接在聊天中请用户手动完成，**严禁自动绕过 CAPTCHA/Turnstile**）；仅在未安装 `ego-browser` 时降级使用 `scripts/interactive_browser_runner.py`（遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行）；遇 WebVPN `limited.png` 立刻进入自动冷却。
+- **双引擎人机协同 + 反爬合规**：HTTP 快车道（多社轮转）单出版商前 2 篇连续 403/CF 立刻止损；Tier 2 **首选 `ego-browser`（`ego-lite`）对话式人机协同**（参考 `skills/literature-rescue-execute/references/ego_portal_playbooks.md`，配合 `scripts/packet_helper.py` 馆藏匹配/派单/交付包回流；按渠道逐个推进 `10–22s`，遇登录/验证直接在聊天中请用户手动完成，**严禁自动绕过 CAPTCHA/Turnstile**）；仅在未安装 `ego-browser` 时降级使用 `scripts/interactive_browser_runner.py`（遇 Windows 沙箱 `WinError 5` 需放行沙箱或在本地终端运行）；遇 WebVPN `limited.png` 立刻进入自动冷却。
 
 ## 4. 质量与只读安全红线
 - **严禁直接修改用户原始交付目录**：原始目录仅作只读对照，产出统一写入独立工作目录。
@@ -34,6 +34,6 @@
 
 | 顺序 | 技能名称 | 触发场景 / 你手里有什么 | 目标与内置脚本 | 完成后交接给谁 |
 |---|---|---|---|---|
-| **第 1 步** | `lit-rescue-triage`（`skills/lit-rescue-triage/SKILL.md`） | 刚拿到待抓 `.bib` / 多目录清单，还没下 PDF（代理态） | 用 `scripts/triage_runner.py` 清洗脏 DOI/SICI、反查无 DOI、去重并纯 HTTP 分桶，生成 `_state/triage_master.json` | 不切网，交给 `lit-rescue-execute` 跑阶段 A |
-| **第 2 步** | `lit-rescue-execute`（`skills/lit-rescue-execute/SKILL.md`） | `_state/triage_master.json` 已就绪，或已切入校园网态准备跑阶段 B | 阶段 A 用 `scripts/stage_a_runner.py` 清 OA/灰源/无 DOI 并自动生成 `HANDOFF_TO_STAGE_B.md`；阶段 B 先跑 `probe_network.py`，再按 `elsevier_b1_runner.py` → `webvpn_runner.py`（支持 `--state-dir` 直写账本）→ `interactive_browser_runner.py` 推进 | 全部桶收尾后，交给 `lit-rescue-deliver` 跑阶段 C |
-| **第 3 步** | `lit-rescue-deliver`（`skills/lit-rescue-deliver/SKILL.md`） | 抓取结束，准备把 `_staging/` 回写交付并做最终验收（纯本地离线） | 用 `scripts/deliver_reconcile.py`（支持 `--strict-first-page` 与 `canonical_uid` 重复 DOI 复用）生成各组 4 件套，并用 `--verify-only` 跑通四等式 100% PASS | 任务闭环交付（原目录 0 修改） |
+| **第 1 步** | `literature-rescue-triage`（`skills/literature-rescue-triage/SKILL.md`） | 刚拿到待抓 `.bib` / 多目录清单，还没下 PDF（代理态） | 用 `scripts/triage_runner.py` 清洗脏 DOI/SICI、反查无 DOI、去重并纯 HTTP 分桶，生成 `_state/triage_master.json` 与自动 `_state/manifest.json` | 不切网，交给 `literature-rescue-execute` 跑阶段 A |
+| **第 2 步** | `literature-rescue-execute`（`skills/literature-rescue-execute/SKILL.md`） | `_state/triage_master.json` 已就绪，或已切入校园网态准备跑阶段 B | 阶段 A 用 `scripts/stage_a_runner.py` 清 OA/灰源/无 DOI 并自动生成 `HANDOFF_TO_STAGE_B.md`；阶段 B 先跑 `probe_network.py`，再按 `elsevier_b1_runner.py` → `webvpn_runner.py` → `ego-browser`（承接 `B_AGG`/`B3` CARSI）推进，收尾用 `ledger.py handoff-c` 生成阶段 C 交接单 | 全部桶收尾后，交给 `literature-rescue-deliver` 跑阶段 C |
+| **第 3 步** | `literature-rescue-deliver`（`skills/literature-rescue-deliver/SKILL.md`） | 抓取结束，准备把 `_staging/` 回写交付并做最终验收（纯本地离线） | 用 `scripts/deliver_reconcile.py`（自动读取 `_state/manifest.json`，支持 `--strict-first-page` 与 `canonical_uid` 重复 DOI 复用）生成各组 4 件套，并用 `--verify-only` 跑通四等式 100% PASS | 任务闭环交付（原目录 0 修改） |

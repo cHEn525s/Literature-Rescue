@@ -1,20 +1,20 @@
 {
-  "name": "lit-rescue-kit",
+  "name": "literature-rescue",
   "version": "1.0.0",
-  "description": "DeepSeek Harness (DSH) native plugin bundle for Lit Rescue Kit: registers cross-channel academic literature triage, dual-state batch execution, and PyMuPDF reconciliation skills.",
+  "description": "DeepSeek Harness (DSH) native plugin bundle for Literature-Rescue: registers cross-channel academic literature triage, dual-state batch execution, and PyMuPDF reconciliation skills.",
   "type": "module",
   "license": "MIT",
   "author": {
     "name": "cHEn525s",
     "url": "https://github.com/cHEn525s"
   },
-  "homepage": "https://github.com/cHEn525s/lit-rescue-kit",
+  "homepage": "https://github.com/cHEn525s/Literature-Rescue",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cHEn525s/lit-rescue-kit.git"
+    "url": "git+https://github.com/cHEn525s/Literature-Rescue.git"
   },
   "bugs": {
-    "url": "https://github.com/cHEn525s/lit-rescue-kit/issues"
+    "url": "https://github.com/cHEn525s/Literature-Rescue/issues"
   },
   "keywords": [
     "deepseek-harness",

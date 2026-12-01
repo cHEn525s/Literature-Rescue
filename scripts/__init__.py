@@ -1,1 +1,1 @@
-"""Lit Rescue Kit — reusable cross-channel literature bucketing & delivery scripts."""
+"""Literature-Rescue — reusable cross-channel literature bucketing & delivery scripts."""

@@ -502,7 +502,7 @@ def write_handoff_to_stage_b(work_dir: Path, state_dir: Path, kit_root: Path, pr
 
 ## 4. 复制给 DSH / Codex 的阶段 B 启动口令
 ```text
-请先读取 {work_dir / 'HANDOFF_TO_STAGE_B.md'}，按照 lit-rescue-execute 技能接力执行阶段 B：
+请先读取 {work_dir / 'HANDOFF_TO_STAGE_B.md'}，按照 literature-rescue-execute 技能接力执行阶段 B：
 1. 先运行 probe_network.py 确认 FULL_CAMPUS 还是 SPLIT_TUNNEL_ELSEVIER_ONLY；
 2. 用 scripts/elsevier_b1_runner.py 跑完 B1（Elsevier API）；
 3. B_AGG（单社未订现刊 + 无 DOI 候选）与 A3(deferred) 优先用 scripts/packet_helper.py 匹配馆藏并交给 ego-browser 走 EBSCO/NSTL/原文传递，绝不撞单社直连；

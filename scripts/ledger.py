@@ -409,7 +409,7 @@ def write_handoff_to_stage_c(
 
 ## 3. 复制给 AGY / DSH / Codex 的阶段 C 启动口令
 ```text
-请先读取 {wd / 'HANDOFF_TO_STAGE_C.md'}，按照 lit-rescue-deliver 技能执行阶段 C 纯本地离线交付：
+请先读取 {wd / 'HANDOFF_TO_STAGE_C.md'}，按照 literature-rescue-deliver 技能执行阶段 C 纯本地离线交付：
 1. 对账本 {sd} 运行 deliver_reconcile.py（自动读取 manifest），输出 4 件套到独立新目录 {deliver_out}（原目录 0 修改）；
 2. 运行 --verify-only --strict-first-page 做四等式双口径验收，只汇报各组 PASS/FAIL 汇总表与 final_reconciliation.csv 路径。
 Python 解释器：{py_exe}

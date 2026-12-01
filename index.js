@@ -12,15 +12,15 @@ const venvPy = process.platform === 'win32'
 const pyHint = existsSync(venvPy) ? venvPy : 'python3 (需 Python 3.11+，建议先运行 scripts/setup_kit.py)'
 
 const RUNTIME_NOTE =
-  `> **Lit Rescue Kit 安装根目录**：\`${packageRoot}\`\n` +
+  `> **Literature-Rescue 安装根目录**：\`${packageRoot}\`\n` +
   `> - 可复用脚本目录：\`${scriptsDir}\`\n` +
   `> - 本地学校私有预设目录：\`${presetsDir}\`（优先读取 \`my_school.local.json\`，不提交 Git）\n` +
   `> - 推荐 Python 3.11+ 解释器：\`${pyHint}\`（避开 Windows Store 占位 \`python\`）\n\n`
 
 const DEFAULT_SKILLS = [
-  { name: 'lit-rescue-triage', file: './skills/lit-rescue-triage/SKILL.md' },
-  { name: 'lit-rescue-execute', file: './skills/lit-rescue-execute/SKILL.md' },
-  { name: 'lit-rescue-deliver', file: './skills/lit-rescue-deliver/SKILL.md' },
+  { name: 'literature-rescue-triage', file: './skills/literature-rescue-triage/SKILL.md' },
+  { name: 'literature-rescue-execute', file: './skills/literature-rescue-execute/SKILL.md' },
+  { name: 'literature-rescue-deliver', file: './skills/literature-rescue-deliver/SKILL.md' },
 ]
 
 export const inject = ['skills']
@@ -38,7 +38,7 @@ export function apply(ctx, config = {}) {
     try {
       raw = readFileSync(file, 'utf8')
     } catch (error) {
-      console.warn(`[lit-rescue-kit] cannot read skill ${file}: ${error.message}`)
+      console.warn(`[literature-rescue] cannot read skill ${file}: ${error.message}`)
       continue
     }
 
@@ -46,7 +46,7 @@ export function apply(ctx, config = {}) {
     const name = entry.name ?? meta.name
     const description = entry.description ?? meta.description
     if (!name || !description) {
-      console.warn(`[lit-rescue-kit] skill ${file} missing name or description`)
+      console.warn(`[literature-rescue] skill ${file} missing name or description`)
       continue
     }
 

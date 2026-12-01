@@ -1,5 +1,5 @@
 ---
-name: lit-rescue-execute
+name: literature-rescue-execute
 description: >
   Dual-state (Proxy vs Campus/EasyConnect) batched literature execution using
   strict single-lane Python workers, 2-paper probe stop-loss, Elsevier Retrieval API,
@@ -8,16 +8,16 @@ description: >
   campus/EasyConnect/WebVPN/Elsevier entitlement, or preventing MCP token burn.
 ---
 
-# Lit Rescue Execute — 第 2 步：阶段 A/B 双态批量抓取与人机协同
+# Literature-Rescue Execute — 第 2 步：阶段 A/B 双态批量抓取与人机协同
 
 ## 技能导航卡（目标导向）
 | 维度 | 说明 |
 |---|---|
-| **什么时候用我** | `lit-rescue-triage` 已生成 `_state/triage_master.json` 准备开抓时；或阶段 A 封箱切网后接力跑阶段 B 时。 |
+| **什么时候用我** | `literature-rescue-triage` 已生成 `_state/triage_master.json` 准备开抓时；或阶段 A 封箱切网后接力跑阶段 B 时。 |
 | **我要实现的目标** | **全程最多切 1 次网**：阶段 A（代理态）清光 OA/灰源/无 DOI 并封箱交接 → 阶段 B（校园网态）按分流诊断收割机构全文与可见浏览器兜底，全部验真入账。 |
 | **开箱即用脚本** | 阶段 A：`scripts/stage_a_runner.py --work-dir <工作目录>`<br>阶段 B 体检：`scripts/probe_network.py`<br>阶段 B-0 馆藏匹配与派单：`scripts/packet_helper.py match-holdings` / `export-brief`<br>阶段 B1：`scripts/elsevier_b1_runner.py --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/B1`<br>阶段 B2/B4（HTTP 轮转）：`scripts/webvpn_runner.py --mode campus\|webvpn --state-dir <工作目录>/_state --staging-dir <工作目录>/_staging/<桶>`<br>Tier 2 首选：**`ego-browser` 对话式人机协同**（攻略见 `references/ego_portal_playbooks.md`，回流用 `scripts/packet_helper.py ingest-packet`）；仅无 `ego-browser` 时降级用 `scripts/interactive_browser_runner.py` |
-| **完成标志 → 下一步** | 阶段 A 结束自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md`；阶段 B 全部桶收尾后运行 `scripts/ledger.py --state-dir <工作目录>/_state handoff-c` 生成 `<工作目录>/HANDOFF_TO_STAGE_C.md` → **转交 `lit-rescue-deliver`（阶段 C 纯本地离线交付）**。 |
-| **用户可直接发送口令** | 阶段 A：`请用 lit-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。`<br>阶段 B：直接粘贴 `HANDOFF_TO_STAGE_B.md` 里的启动口令给 DSH / 无 TUN Codex。 |
+| **完成标志 → 下一步** | 阶段 A 结束自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md`；阶段 B 全部桶收尾后运行 `scripts/ledger.py --state-dir <工作目录>/_state handoff-c` 生成 `<工作目录>/HANDOFF_TO_STAGE_C.md` → **转交 `literature-rescue-deliver`（阶段 C 纯本地离线交付）**。 |
+| **用户可直接发送口令** | 阶段 A：`请用 literature-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。`<br>阶段 B：直接粘贴 `HANDOFF_TO_STAGE_B.md` 里的启动口令给 DSH / 无 TUN Codex。 |
 
 **核心原则**：全程最多切 1 次网；**Agent 只做指挥官（调内置脚本 + 读摘要），严禁循环调单篇 MCP 工具**；桶内锁死单通道，不盲目跨源竞速。
 

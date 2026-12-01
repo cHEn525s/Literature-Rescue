@@ -1,4 +1,4 @@
-# Lit Rescue Kit — 跨渠道学术文献分桶补抓、质检与双口径对账套件
+# Literature-Rescue — 跨渠道学术文献分桶补抓、质检与双口径对账套件
 
 > 一套面向科研团队与研究生的 **跨 Agent（DSH / Codex / Claude Code / Antigravity）** 文献批量获取工作流插件与 Python 工具集。采用 **MIT 协议** 开源，不绑定特定学校，支持各高校通过本地私有预设文件零泄露接入。
 
@@ -8,17 +8,17 @@
 
 在做系统综述、Meta 分析或大规模文献筛选（几百到数千篇、常拆分为多个文件夹）时，传统“按目录逐个跑 + 让 Agent 循环调单篇下载工具”普遍会踩中 5 个坑：
 
-| 常见痛点 | 传统做法的问题 | Lit Rescue Kit 的解法 |
+| 常见痛点 | 传统做法的问题 | Literature-Rescue 的解法 |
 |---|---|---|
 | **网络环境打架** | 宿舍 Wi-Fi 往往是运营商 IP（无校园权限），而代理 **TUN 模式** 又会劫持校园网直连与 WebVPN | **双态一次切换**：阶段 A（代理态）清空 OA/灰源 → 切 1 次网 → 阶段 B（彻底关 TUN + 连校园 VPN/校园网）吃穿机构大社 |
 | **多渠道盲目空转** | 默认 `fastest` 竞速让单篇未订阅论文空跑 15–20 个源，耗时 1–2 分钟/篇且拉满风控 | **先混合分桶、桶内锁死单通道、桶间 DAG 单向流转**：确认无订阅/无在线 PDF 立刻终态拦截，绝不无效撞墙 |
-| **WebVPN 登录卡死与限流** | 首次登录不认票据 Cookie、点第二页白屏；默认 2–5s 请求高频触发网关 `limited.png` 封禁 | 提供一键 **P0 补丁**（认 `wengine_vpn_ticket*` + 全标签页检测）+ **5.5–9s 串行节流 + 批次休眠 + `limited.png` 自动 20 分钟冷却** |
+| **WebVPN 登录卡死与限流** | 首次登录不认票据 Cookie、点第二页白屏；默认 2–5s 请求高频触发网关 `limited.png` 封禁 | 提供一键 **P0 补丁**（认 `wengine_vpn_ticket*` + 全标签页检测）+ **多社轮转柔和节流 + 批次休眠 + `limited.png` 自动冷却** |
 | **Agent Token 暴涨** | 让 Agent 逐篇调 MCP 下载并把数百条失败 JSON 灌入上下文，消耗数百万 Token | **Agent 做指挥官、Python 做工人**：清单 `≥20` 篇一律由单条命令跑离线脚本，结果静默落盘 JSONL，Agent 只读 20 行汇总 |
 | **交付与对账混乱** | 覆盖原 Excel 历史记录、有损重写 `.bib`、混入 1 页试读版或同篇多副本 | **PyMuPDF 严格身份核验** + 动态表头无损更新 Excel + 原始 BibTeX 文本块无损过滤 + **四项等式全自动对账** |
 
 ---
 
-## 二、技术路线架构对比（原版 `scansci-pdf` vs 新插件 `lit-rescue-kit`）
+## 二、技术路线架构对比（原版 `scansci-pdf` vs 新插件 `Literature-Rescue`）
 
 ### 图 1 · 原版 `scansci-pdf` 默认技术路线（单篇通用设计及大批量 5 大瓶颈）
 
@@ -30,22 +30,22 @@
 
 ---
 
-### 图 2 · `Lit Rescue Kit` 新插件技术路线（混合分桶 · 双态一次切网 · DAG 编排）
+### 图 2 · `Literature-Rescue` 新插件技术路线（馆藏分桶 · 双态一次切网 · 跨 Agent 闭环）
 
-`Lit Rescue Kit` 将 `scansci-pdf` 作为底层能力库复用并打入 P0 补丁，在其外层构建**「Agent 指挥官 + Python 批跑工人 + 全局状态账本 + DAG 单向流转 + 离线双口径对账」**编排引擎，全流程最多切换 **1 次网络**：
+`Literature-Rescue` 将 `scansci-pdf` 作为底层能力库复用并打入 P0 补丁，在其外层构建**「Agent 指挥官 + Python 批跑工人 + 全局状态账本 + DAG 单向流转 + 离线双口径对账」**编排引擎，全流程最多切换 **1 次网络**：
 
-![Lit Rescue Kit 新插件技术路线](assets/arch_lit_rescue_kit.png)
+![Literature-Rescue 新插件技术路线](assets/arch_literature_rescue.png)
 
-> 矢量原图：[assets/arch_lit_rescue_kit.svg](assets/arch_lit_rescue_kit.svg)
+> 矢量原图：[assets/arch_literature_rescue.svg](assets/arch_literature_rescue.svg)
 
 ---
 
 ## 三、仓库目录说明
 
 ```text
-lit-rescue-kit/
+Literature-Rescue/
 ├── assets/                                 # 技术路线架构对比图（PNG 高清图 + SVG 矢量原图）
-├── package.json                            # DSH 原生 Cordis 插件包清单（含 dsh.bundle.patch）
+├── package.json                            # DSH 原生 Cordis 插件包清单（包名 literature-rescue）
 ├── index.js                                # DSH 插件入口（自动注册 3 个 Skills 并注入脚本根目录路径）
 ├── cordis.patch.yml                        # DSH Cordis 装配补丁
 ├── locale/                                 # DSH 插件管理器中/英文显示元数据（zh.json / en.json）
@@ -55,9 +55,9 @@ lit-rescue-kit/
 ├── presets/
 │   └── university_biomedical.example.json  # 高校与生物医学出版商配置模板（不含隐私信息）
 ├── skills/
-│   ├── lit-rescue-triage/                  # 技能 1：Stage 0 混合清洗、补 DOI、嗅探分桶与 DAG 路由
-│   ├── lit-rescue-execute/                 # 技能 2：阶段 A/B 双态批量执行、2 篇探针止损与防风控
-│   └── lit-rescue-deliver/                 # 技能 3：阶段 C PyMuPDF 核验、4 件套回写与双口径对账
+│   ├── literature-rescue-triage/           # 技能 1：Stage 0 混合清洗、补 DOI、嗅探分桶与 DAG 路由
+│   ├── literature-rescue-execute/          # 技能 2：阶段 A/B 双态批量执行、2 篇探针止损与人机协同
+│   └── literature-rescue-deliver/          # 技能 3：阶段 C PyMuPDF 核验、4 件套回写与双口径对账
 └── scripts/
     ├── common.py                           # 脏 DOI 尾部清洗、题名归一化、原始 BibTeX 无损分块、7 大失败分类
     ├── ledger.py                           # 全局状态账本与按桶精准匹配 DAG 动态出队路由器（保护 deferred 项）
@@ -83,7 +83,7 @@ lit-rescue-kit/
 打开 **Codex / DSH / Claude Code / AGY**，直接复制发送下面这句话即可：
 
 ```text
-帮我安装并配置这个文献补抓插件：https://github.com/cHEn525s/lit-rescue-kit
+帮我安装并配置这个文献补抓插件：https://github.com/cHEn525s/Literature-Rescue
 请克隆到本地后，优先使用本机已有的 Python 3.11+ 环境（Windows 优先检查 %USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe，不要用 Windows Store 占位 python）运行 scripts/setup_kit.py --install --install-deps --apply-p0，自动完成依赖校验、三端 Skills/插件注册、P0 补丁应用，并初始化 presets/my_school.local.json 模板。
 ```
 
@@ -100,8 +100,8 @@ lit-rescue-kit/
 ### 1. 选对 Python 3.11+ 环境并克隆仓库
 Windows 下若已安装 `scansci-pdf` 插件，**直接复用其内置虚拟环境 `%USERPROFILE%\.scansci-pdf\venv\Scripts\python.exe`**（已自带 Python 3.11+ 及全部依赖，避免裸 `python` 命中 Microsoft Store 占位空壳）：
 ```powershell
-git clone https://github.com/cHEn525s/lit-rescue-kit.git
-cd lit-rescue-kit
+git clone https://github.com/cHEn525s/Literature-Rescue.git
+cd Literature-Rescue
 
 # 一键自检当前环境与 Agent 目录（只读不改）
 & "$env:USERPROFILE\.scansci-pdf\venv\Scripts\python.exe" scripts/setup_kit.py --check
@@ -161,10 +161,10 @@ python scripts/patch_scansci_p0.py --restore
 
 | 步序 | 用哪个 Skill | 什么情况用 / 网络态 | 要实现的目标与内置脚本 | 推荐发送给 Agent 的口令 |
 |---|---|---|---|---|
-| **第 1 步** | **`lit-rescue-triage`** | 刚拿到 `.bib` 清单，还没开始下 PDF（开代理、关校园 VPN） | 用 `triage_runner.py` 清洗脏 DOI/SICI、反查缺失 DOI、纯 HTTP 分桶建账 `_state/triage_master.json` | `请用 lit-rescue-triage 对 <原始目录> 运行阶段 0，结果写入 <工作目录>/_state，只汇报分桶汇总表。` |
-| **第 2A 步** | **`lit-rescue-execute`**（阶段 A） | 分桶建账完成（保持代理态，不切网） | 用 `stage_a_runner.py` 串行跑完 `A1/A2/A3`，自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md` | `请用 lit-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。` |
-| **第 2B 步** | **`lit-rescue-execute`**（阶段 B） | 切网一次（退出 Clash 连 EasyConnect 切 DSH，或关 TUN 留 Codex） | 先 `probe_network.py` 判分流 → `elsevier_b1_runner.py` → `webvpn_runner.py` / CARSI → `interactive_browser_runner.py` 可见浏览器人机协同 | 直接复制粘贴 `<工作目录>/HANDOFF_TO_STAGE_B.md` 第 4 节自动生成好的启动口令！ |
-| **第 3 步** | **`lit-rescue-deliver`**（阶段 C） | 所有波次结束，准备验收交付（纯本地离线，不挑网络） | 用 `deliver_reconcile.py` 复验 PDF、生成各组 4 件套并运行 `--verify-only` 四等式 100% PASS | `请用 lit-rescue-deliver 对 <工作目录>/_state 做阶段 C 质检与 4 件套回写到 <新交付根目录>，并跑 --verify-only 验收。` |
+| **第 1 步** | **`literature-rescue-triage`** | 刚拿到 `.bib` 清单，还没开始下 PDF（开代理、关校园 VPN） | 用 `triage_runner.py` 清洗脏 DOI/SICI、反查缺失 DOI、纯 HTTP 分桶建账 `_state/triage_master.json` 与 `_state/manifest.json` | `请用 literature-rescue-triage 对 <原始目录> 运行阶段 0，结果写入 <工作目录>/_state，只汇报分桶汇总表。` |
+| **第 2A 步** | **`literature-rescue-execute`**（阶段 A） | 分桶建账完成（保持代理态，不切网） | 用 `stage_a_runner.py` 跑完 `A1/A2/A3`，自动产出 `<工作目录>/HANDOFF_TO_STAGE_B.md` | `请用 literature-rescue-execute 运行 stage_a_runner.py 清空阶段 A 并生成 HANDOFF_TO_STAGE_B.md（工作目录：<工作目录>）。` |
+| **第 2B 步** | **`literature-rescue-execute`**（阶段 B） | 切网一次（真校园内网直连，或退出 Clash 连 EasyConnect 切 DSH） | 先 `probe_network.py` 判分流 → `elsevier_b1_runner.py` → `webvpn_runner.py` → `ego-browser` 人机协同（承接 `B_AGG`/`B3` CARSI），结束用 `ledger.py handoff-c` 生成阶段 C 交接单 | 直接复制粘贴 `<工作目录>/HANDOFF_TO_STAGE_B.md` 第 4 节自动生成好的启动口令！ |
+| **第 3 步** | **`literature-rescue-deliver`**（阶段 C） | 所有波次结束，准备验收交付（纯本地离线，不挑网络） | 用 `deliver_reconcile.py`（自动读取 `_state/manifest.json`）复验 PDF、生成各组 4 件套并运行 `--verify-only` 四等式 100% PASS | `请用 literature-rescue-deliver 对 <工作目录>/_state 做阶段 C 质检与 4 件套回写到 <新交付根目录>，并跑 --verify-only 验收。` |
 
 ### 1. 10 秒网络、多出版社分流与 Elsevier 真实验权检测（阶段 B 启动前必跑）
 ```powershell
@@ -207,7 +207,7 @@ python scripts/packet_helper.py ingest-packet --packet-dir <独立交付目录> 
 python scripts/interactive_browser_runner.py --state-dir <工作目录>/_state --bucket CF_PENDING `
   --mode direct --preset presets/my_school.local.json --staging-dir <工作目录>/_staging/CF_PENDING
 ```
-> 推荐优先使用 **`ego-browser` 对话式人机协同**（攻略见 `skills/lit-rescue-execute/references/ego_portal_playbooks.md`），零终端阻塞、完美支持 EBSCO/Ovid 聚合库与 Silverchair/Atypon 复杂页面；若使用备选命令行脚本遇到 Windows 沙箱 `WinError 5`，请在非沙箱权限或本地终端中运行。
+> 推荐优先使用 **`ego-browser` 对话式人机协同**（攻略见 `skills/literature-rescue-execute/references/ego_portal_playbooks.md`），零终端阻塞、完美支持 EBSCO/Ovid 聚合库、CARSI 联邦认证与 Silverchair/Atypon 复杂页面；若使用备选命令行脚本遇到 Windows 沙箱 `WinError 5`，请在非沙箱权限或本地终端中运行。
 
 ### 4. 阶段 C：PyMuPDF 复验、多目录 4 件套回写与双口径对账
 ```powershell

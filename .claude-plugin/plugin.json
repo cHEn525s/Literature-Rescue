@@ -1,12 +1,12 @@
 {
-  "name": "lit-rescue-kit",
+  "name": "literature-rescue",
   "version": "1.0.0",
   "description": "Cross-channel academic literature bucketing, dual-state institutional batch retrieval, PyMuPDF verification, and multi-folder reconciliation kit.",
   "author": {
     "name": "cHEn525s",
     "url": "https://github.com/cHEn525s"
   },
-  "repository": "https://github.com/cHEn525s/lit-rescue-kit",
+  "repository": "https://github.com/cHEn525s/Literature-Rescue",
   "license": "MIT",
   "skills": "./skills"
 }

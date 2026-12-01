@@ -139,7 +139,7 @@ def build_export_brief(
         else "我已关闭 TUN 和系统代理，现在使用校园网客户端 VPN（或校园内网）。"
     )
     nav_line = f"\n学校数据库导航参考：{nav_url}\n" if nav_url and "example.edu.cn" not in nav_url else ""
-    md = f"""{env_txt}请优先使用 `ego-browser` + `lit-rescue-execute`（参考 `references/ego_portal_playbooks.md`）按下面清单补抓正文 PDF，去重后共 **{len(recs)}** 个不同 UID。
+    md = f"""{env_txt}请优先使用 `ego-browser` + `literature-rescue-execute`（参考 `references/ego_portal_playbooks.md`）按下面清单补抓正文 PDF，去重后共 **{len(recs)}** 个不同 UID。
 
 {bib_block}
 {nav_line}

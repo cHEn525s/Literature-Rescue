@@ -1,4 +1,4 @@
-"""Visible browser human-in-the-loop probe & slow harvester for Lit Rescue Kit.
+"""Visible browser human-in-the-loop probe & slow harvester for Literature-Rescue.
 
 Designed as the Tier-2 engine after HTTP fast-lanes hit 403/Cloudflare, CARSI SSO,
 or WebVPN login gates. Strictly human-in-the-loop:

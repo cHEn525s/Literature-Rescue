@@ -147,7 +147,7 @@ def _title_overlap(a: str, b: str) -> float:
 def _make_session(proxy: str = "", contact_email: str = "") -> requests.Session:
     email = (contact_email or "").strip() or DEFAULT_CONTACT_EMAIL
     s = requests.Session()
-    s.headers.update({"User-Agent": f"lit-rescue-kit/1.2 (mailto:{email})"})
+    s.headers.update({"User-Agent": f"literature-rescue/1.2 (mailto:{email})"})
     if proxy:
         s.proxies.update({"http": proxy, "https": proxy})
     return s

@@ -108,7 +108,7 @@ def build_session(mode: str, cookie_file: str = "") -> requests.Session:
 
 def resolve_landing(doi: str) -> str:
     try:
-        r = requests.get(f"https://api.crossref.org/works/{doi}", timeout=(6, 10), headers={"User-Agent": "lit-rescue-kit/1.0"})
+        r = requests.get(f"https://api.crossref.org/works/{doi}", timeout=(6, 10), headers={"User-Agent": "literature-rescue/1.2"})
         if r.ok:
             m = r.json().get("message", {})
             u = m.get("resource", {}).get("primary", {}).get("URL") or m.get("URL")

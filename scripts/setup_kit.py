@@ -1,8 +1,9 @@
-"""One-command cross-agent installer & environment bootstrapper for Lit Rescue Kit.
+"""One-command cross-agent installer & environment bootstrapper for Literature-Rescue.
 
 Pure Python stdlib (no external deps). Auto-discovers Python 3.11+ (preferring
-`~/.scansci-pdf/venv`), verifies dependencies, initializes local school preset,
-and registers skills/plugins for Codex, DSH, Claude Code, and AGY.
+workspace `.venv` or `~/.scansci-pdf/venv`), verifies dependencies, initializes local
+school preset, cleans legacy `lit-rescue-kit` installs, and registers skills/plugins
+for Codex, DSH, Claude Code, and AGY.
 """
 
 from __future__ import annotations
@@ -19,7 +20,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ("lit-rescue-triage", "lit-rescue-execute", "lit-rescue-deliver")
+PKG_NAME = "literature-rescue"
+LEGACY_PKG_NAMES = ("lit-rescue-kit",)
+SKILLS = ("literature-rescue-triage", "literature-rescue-execute", "literature-rescue-deliver")
+LEGACY_SKILLS = ("lit-rescue-triage", "lit-rescue-execute", "lit-rescue-deliver")
 REQUIRED_PKGS = ("scansci_pdf", "pymupdf", "openpyxl", "requests")
 
 def _probe_python(py_path: Path) -> dict[str, Any] | None:
@@ -115,7 +119,7 @@ def detect_agents() -> dict[str, Path]:
     home = Path.home()
     found: dict[str, Path] = {}
     if (home / ".codex").is_dir(): found["codex"] = home / ".codex" / "skills"
-    if (home / ".gemini" / "config").is_dir(): found["agy"] = home / ".gemini" / "config" / "plugins" / "lit-rescue-kit"
+    if (home / ".gemini" / "config").is_dir(): found["agy"] = home / ".gemini" / "config" / "plugins" / PKG_NAME
     if (home / ".claude").is_dir(): found["claude"] = home / ".claude" / "skills"
     if (home / ".dsh" / "profiles" / "desktop" / "package.json").is_file():
         found["dsh"] = home / ".dsh" / "profiles" / "desktop"
@@ -123,6 +127,9 @@ def detect_agents() -> dict[str, Path]:
 
 def install_skills_dir(dst_root: Path, note: str) -> list[str]:
     dst_root.mkdir(parents=True, exist_ok=True)
+    for old_name in LEGACY_SKILLS:
+        old_dst = dst_root / old_name
+        if old_dst.exists(): shutil.rmtree(old_dst)
     installed = []
     for name in SKILLS:
         dst = dst_root / name
@@ -133,6 +140,10 @@ def install_skills_dir(dst_root: Path, note: str) -> list[str]:
     return installed
 
 def install_agy_plugin(dst: Path, note: str) -> str:
+    for old_pkg in LEGACY_PKG_NAMES:
+        old_dir = dst.parent / old_pkg
+        if old_dir.exists() and old_dir != dst:
+            shutil.rmtree(old_dir)
     if dst.exists(): shutil.rmtree(dst)
     dst.mkdir(parents=True, exist_ok=True)
     for fn in ("plugin.json", "README.md", "LICENSE"):
@@ -149,21 +160,40 @@ def install_dsh_bundle(profile_dir: Path) -> str:
     pkg_path = profile_dir / "package.json"
     pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
     bundles = pkg.setdefault("dsh", {}).setdefault("profile", {}).setdefault("bundles", [])
+    deps = pkg.setdefault("dependencies", {})
     pnpm_cjs = Path.home() / ".dsh" / "dsh-runtimes" / "dsh-primary-runtime" / "dependencies" / "pnpm" / "bin" / "pnpm.cjs"
+
+    changed = False
+    for old_pkg in LEGACY_PKG_NAMES:
+        if old_pkg in bundles:
+            bundles[:] = [b for b in bundles if b != old_pkg]
+            changed = True
+        if old_pkg in deps:
+            deps.pop(old_pkg, None)
+            changed = True
+        old_nm = profile_dir / "node_modules" / old_pkg
+        if old_nm.is_symlink() or old_nm.exists():
+            try:
+                old_nm.unlink() if old_nm.is_symlink() else shutil.rmtree(old_nm)
+            except OSError:
+                pass
+    if changed:
+        pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     link_spec = "link:" + str(REPO_ROOT).replace("\\", "/")
-    if pkg.get("dependencies", {}).get("lit-rescue-kit") != link_spec and pnpm_cjs.is_file():
-        bak = profile_dir / "package.json.before-lit-rescue-kit.bak"
+    if pkg.get("dependencies", {}).get(PKG_NAME) != link_spec and pnpm_cjs.is_file():
+        bak = profile_dir / f"package.json.before-{PKG_NAME}.bak"
         if not bak.exists(): shutil.copy2(pkg_path, bak)
         subprocess.run(["node", str(pnpm_cjs), "--dir", str(profile_dir), "add", link_spec, "--offline"], check=True)
         pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
         bundles = pkg.setdefault("dsh", {}).setdefault("profile", {}).setdefault("bundles", [])
-    if "lit-rescue-kit" not in bundles:
-        bundles.append("lit-rescue-kit")
+    if PKG_NAME not in bundles:
+        bundles.append(PKG_NAME)
         pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return "linked_and_registered (restart DSH to take effect)"
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="One-command bootstrapper for Lit Rescue Kit.")
+    ap = argparse.ArgumentParser(description="One-command bootstrapper for Literature-Rescue.")
     ap.add_argument("--check", action="store_true", help="Only inspect Python, deps, agents, and preset")
     ap.add_argument("--install", action="store_true", help="Install skills/plugins into detected agents")
     ap.add_argument("--install-deps", action="store_true", help="Install missing Python packages via pip")
