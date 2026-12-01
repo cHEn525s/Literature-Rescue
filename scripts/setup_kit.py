@@ -181,10 +181,28 @@ def install_dsh_bundle(profile_dir: Path) -> str:
         pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     link_spec = "link:" + str(REPO_ROOT).replace("\\", "/")
-    if pkg.get("dependencies", {}).get(PKG_NAME) != link_spec and pnpm_cjs.is_file():
+    nm_dst = profile_dir / "node_modules" / PKG_NAME
+    if deps.get(PKG_NAME) != link_spec or not nm_dst.exists():
         bak = profile_dir / f"package.json.before-{PKG_NAME}.bak"
         if not bak.exists(): shutil.copy2(pkg_path, bak)
-        subprocess.run(["node", str(pnpm_cjs), "--dir", str(profile_dir), "add", link_spec, "--offline"], check=True)
+        linked_via_pnpm = False
+        if pnpm_cjs.is_file():
+            r = subprocess.run(
+                ["node", str(pnpm_cjs), "--dir", str(profile_dir), "add", link_spec, "--offline"],
+                capture_output=True, text=True,
+            )
+            linked_via_pnpm = (r.returncode == 0)
+        if not linked_via_pnpm:
+            # Fallback for zero-dependency local bundle when DSH profile has private registry deps
+            nm_dst.parent.mkdir(parents=True, exist_ok=True)
+            if nm_dst.is_symlink() or nm_dst.exists():
+                nm_dst.unlink() if nm_dst.is_symlink() else shutil.rmtree(nm_dst)
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(nm_dst), str(REPO_ROOT)], check=True, capture_output=True)
+            else:
+                os.symlink(str(REPO_ROOT), str(nm_dst))
+            deps[PKG_NAME] = link_spec
+            pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
         bundles = pkg.setdefault("dsh", {}).setdefault("profile", {}).setdefault("bundles", [])
     if PKG_NAME not in bundles:
