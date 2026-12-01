@@ -1,128 +1,124 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="690" viewBox="0 0 1180 690">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="684" viewBox="0 0 1180 684">
 <defs>
 <marker id="a-ink" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0.5 L 10 4 L 0 7.5 z" fill="#1F2937"/></marker>
 <marker id="a-navy" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0.5 L 10 4 L 0 7.5 z" fill="#1E3A5F"/></marker>
+<marker id="a-teal" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0.5 L 10 4 L 0 7.5 z" fill="#0F4C5C"/></marker>
 <marker id="a-mut" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0.5 L 10 4 L 0 7.5 z" fill="#991B1B"/></marker>
 </defs>
-<rect x="0" y="0" width="1180" height="690" fill="#FFFFFF"/>
-<text x="28" y="32" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="16.5" font-weight="700" fill="#111827">Fig. 2  Lit Rescue Kit 编排技术路线（混合分桶 · 双态一次切网 · DAG 路由 · 离线对账）</text>
-<text x="28" y="52" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="400" fill="#475569">复用 scansci-pdf 底层库并打入 P0 补丁；Agent 仅负责规划/调脚本/读摘要，本地 Python 工人执行全量抓取与对账</text>
+<rect x="0" y="0" width="1180" height="684" fill="#FFFFFF"/>
+<text x="28" y="32" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="16.5" font-weight="700" fill="#111827">图 2  Lit Rescue Kit 编排技术路线（馆藏分桶 · 双态一次切网 · 跨 Agent 闭环）</text>
+<text x="28" y="52" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="400" fill="#475569">复用 scansci-pdf 底层库并打入 P0 补丁；Agent 仅负责规划与读摘要，本地 Python 工人执行全量抓取、验真与对账</text>
 <line x1="28" y1="62" x2="1152" y2="62" stroke="#1E3A5F" stroke-width="1.5"/>
-<rect x="28" y="76" width="1124" height="62" rx="3" fill="#F1F5F9" stroke="#64748B" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="28" y="76" width="1124" height="60" rx="3" fill="#F1F5F9" stroke="#64748B" stroke-width="1.0" stroke-dasharray="4,3"/>
 <text x="40" y="94" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">控制与状态平面（跨 Agent 共享 · 降 85%–95% Token）</text>
-<text x="1140" y="94" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">DSH / Codex / Claude Code / AGY 无缝接力</text>
-<rect x="44" y="100" width="340" height="28" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
-<text x="214.0" y="117.96" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">角色解耦：Agent 指挥规划 · Python 静默批跑</text>
-<rect x="402" y="100" width="392" height="28" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
-<text x="598.0" y="117.96" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">单一真相账本：triage_master + rescued_registry + attempt_log</text>
-<rect x="812" y="100" width="324" height="28" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
-<text x="974.0" y="117.96" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">P0 补丁：票据 Cookie 检测 · 5.5–9s 节流 · 4 活镜像</text>
-<rect x="28" y="150" width="1124" height="92" rx="3" fill="#FAFAFA" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
-<text x="40" y="168" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">Stage 0 · 全局混合、卫生清洗与纯 HTTP 嗅探（只查不载）</text>
-<text x="1140" y="168" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">原目录严格只读</text>
-<rect x="44" y="178" width="232" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
-<text x="55" y="198" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#111827">1. 多目录混合去重</text>
-<text x="55" y="216" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">统一赋 uid · 跨目录 DOI 去重</text>
-<line x1="276" y1="203" x2="304" y2="203" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
-<rect x="306" y="178" width="258" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
-<text x="317" y="198" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#111827">2. 清洗与前置补 DOI</text>
-<text x="317" y="216" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">修复截断 SICI DOI · 无 DOI 提前反查</text>
-<line x1="564" y1="203" x2="592" y2="203" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
-<rect x="594" y="178" width="260" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
-<text x="605" y="198" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#111827">3. 批量 OA 嗅探</text>
-<text x="605" y="216" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">S2(500/批) → OpenAlex → Unpaywall</text>
-<line x1="854" y1="203" x2="882" y2="203" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
-<rect x="884" y="178" width="252" height="50" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
-<text x="895" y="198" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#1E3A5F">4. 前缀分桶与 DAG 建队</text>
-<text x="895" y="216" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">按 OA / 年份 / 前缀写入初始 bucket</text>
-<line x1="450" y1="242" x2="450" y2="264" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="28" y="266" width="1124" height="104" rx="3" fill="#F8FAFC" stroke="#1E3A5F" stroke-width="1" stroke-dasharray="4,3"/>
-<text x="40" y="284" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">Stage A · 代理态批量削峰（开代理 / 关校园 VPN）</text>
-<text x="1140" y="284" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">推荐：AGY 或 Codex · 桶内锁死单通道，严禁跨桶溢出</text>
-<rect x="44" y="294" width="250" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
-<text x="55" y="314" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#1E3A5F">A1 · OA / 预印本 / MDPI</text>
-<text x="55" y="332" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">直链 5–10 并发（&lt;1s/篇）</text>
-<text x="55" y="348.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">MDPI 走 mdpi-res.com（串行 0.4s）</text>
-<line x1="294" y1="325" x2="322" y2="325" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="324" y="294" width="260" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
-<text x="335" y="314" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#1E3A5F">A2 · &lt;=2022 灰源削峰</text>
-<text x="335" y="332" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">严格限 &lt;=2022（2023+ 禁入）</text>
-<text x="335" y="348.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">4 活 Sci-Hub 镜像 + LibGen</text>
-<line x1="584" y1="325" x2="612" y2="325" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="614" y="294" width="252" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
-<text x="625" y="314" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#1E3A5F">A3 · 纯无 DOI LinkOut</text>
-<text x="625" y="332" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">PubMed LinkOut 归档与机构仓储</text>
-<text x="625" y="348.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">仅处理 Stage 0 仍缺 DOI 条目</text>
-<line x1="866" y1="325" x2="902" y2="325" stroke="#991B1B" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#a-mut)"/>
-<rect x="904" y="294" width="232" height="62" rx="2.5" fill="#FFFFFF" stroke="#991B1B" stroke-width="1.1" stroke-dasharray="4,3"/>
-<text x="915" y="314" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12" font-weight="700" fill="#7F1D1D">终态拦截 · 无在线 PDF</text>
-<text x="915" y="332" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">仅 HTML / 确无在线 PDF 即终止</text>
-<text x="915" y="348.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#475569">交人工馆际互借，不送入阶段 B</text>
-<line x1="28" y1="392" x2="1152" y2="392" stroke="#475569" stroke-width="1.0" stroke-dasharray="4,3"/>
-<rect x="220" y="380" width="740" height="24" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.0"/>
-<text x="590.0" y="395.888" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.8" font-weight="700" fill="#111827">全程唯一一次切网：彻底退出 Clash/TUN，连校园客户端 VPN（或校园网）· ledger.py 单向汇入 A1/A2 失败项</text>
-<line x1="450" y1="370" x2="450" y2="380" stroke="#1F2937" stroke-width="1.1" marker-end="url(#a-ink)"/>
-<line x1="450" y1="404" x2="450" y2="418" stroke="#0F4C5C" stroke-width="1.3" marker-end="url(#a-navy)"/>
-<rect x="28" y="420" width="1124" height="134" rx="3" fill="#F4F8F7" stroke="#0F4C5C" stroke-width="1" stroke-dasharray="4,3"/>
-<text x="40" y="438" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">Stage B · 校园网态极速收割（彻底关 TUN + 校园客户端 VPN）</text>
-<text x="1140" y="438" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">推荐：直连 DSH 或无 TUN Codex · 应用层域名分流不绕路</text>
-<rect x="44" y="448" width="160" height="92" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
-<text x="55" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">0. 10 秒真实验权</text>
-<text x="55" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">probe_network.py</text>
-<text x="55" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">非 OA 付费 DOI</text>
-<text x="55" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">view=FULL 测页数</text>
-<text x="55" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">杜绝 HEAD 假阳性</text>
-<line x1="204" y1="494" x2="222" y2="494" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="224" y="448" width="178" height="92" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
-<text x="235" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">B1 · Elsevier API</text>
-<text x="235" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">10.1016/* 极速通道</text>
-<text x="235" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">1–2 秒/篇 零浏览器</text>
-<text x="235" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">直拉 main.pdf 正文</text>
-<text x="235" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">无权项转 B3 复核</text>
-<line x1="402" y1="494" x2="420" y2="494" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="422" y="448" width="220" height="92" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
-<text x="433" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">B2 · 校网直连 + 医学快道</text>
-<text x="433" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">2 篇探针闸门，通则扫全社</text>
-<text x="433" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">10.1089 → sage.cnpereading</text>
-<text x="433" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">RSNA / ASCO / Wiley / Oxford</text>
-<text x="433" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">未覆盖域自动转 B3 / B4</text>
-<line x1="642" y1="494" x2="660" y2="494" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="662" y="448" width="142" height="92" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
-<text x="673" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">B3 · CARSI 补位</text>
-<text x="673" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">12 大联邦平台</text>
-<text x="673" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">一次登录复用</text>
-<text x="673" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">免校园 IP</text>
-<text x="673" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">不占 WebVPN</text>
-<line x1="804" y1="494" x2="822" y2="494" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="824" y="448" width="174" height="92" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
-<text x="835" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">B4 · WebVPN 兜底</text>
-<text x="835" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">webvpn_runner.py</text>
-<text x="835" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">1 线程 5.5–9.0s 节流</text>
-<text x="835" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">每 38 请求休眠 4 min</text>
-<text x="835" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">limited.png 冷却 20m</text>
-<line x1="998" y1="494" x2="1018" y2="494" stroke="#991B1B" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#a-mut)"/>
-<rect x="1020" y="448" width="116" height="92" rx="2.5" fill="#FFFFFF" stroke="#991B1B" stroke-width="1.1" stroke-dasharray="4,3"/>
-<text x="1031" y="468" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#7F1D1D">终态拦截</text>
-<text x="1031" y="486" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">机构无订阅</text>
-<text x="1031" y="502.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">CF 2/2 熔断</text>
-<text x="1031" y="519.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">404 未定位</text>
-<text x="1031" y="535.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">绝不重复撞墙</text>
-<line x1="590" y1="554" x2="590" y2="574" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
-<rect x="28" y="576" width="1124" height="98" rx="3" fill="#FAFAFA" stroke="#475569" stroke-width="1" stroke-dasharray="4,3"/>
-<text x="40" y="594" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">Stage C · 纯本地离线质检、多目录 4 件套回写与双口径对账</text>
-<text x="1140" y="594" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">任意网络均可执行 · 严禁修改原始目录</text>
-<rect x="44" y="602" width="304" height="58" rx="2.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>
-<text x="55" y="622" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">1. PyMuPDF 严格质检（verify_pdf.py）</text>
-<text x="55" y="640" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">≥10KB · %PDF- · 踢出 1 页试读/整期</text>
-<text x="55" y="656.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">前 3 页 DOI/题名核验 · 每篇严格 1 份正文</text>
-<line x1="348" y1="631" x2="372" y2="631" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
-<rect x="374" y="602" width="408" height="58" rx="2.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>
-<text x="385" y="622" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">2. 独立目录 4 件套（deliver_reconcile.py）</text>
-<text x="385" y="640" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">① 正文 PDF/（3 位序号）  ② 下载情况.xlsx（动态表头+日志表）</text>
-<text x="385" y="656.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">③ 剩余 .bib（原始块无损过滤）  ④ 下载日志.jsonl（补序号）</text>
-<line x1="782" y1="631" x2="806" y2="631" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
-<rect x="808" y="602" width="328" height="58" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
-<text x="819" y="622" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">3. 四等式自动化双口径对账</text>
-<text x="819" y="640" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">新得+仍缺==输入 · PDF==新得 · .bib==仍缺</text>
-<text x="819" y="656.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">历史+新得+仍缺==Excel 总数 → final_reconciliation.csv</text>
+<text x="1140" y="94" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">AGY / DSH / Codex / Claude Code 无缝接力</text>
+<rect x="44" y="100" width="340" height="27" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+<text x="214" y="117.5" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">角色解耦：Agent 指挥规划 · Python 静默批跑</text>
+<rect x="402" y="100" width="384" height="27" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+<text x="594" y="117.5" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">全局单一账本：主清单 + 已入账 + 尝试日志 + 自动 manifest</text>
+<rect x="804" y="100" width="332" height="27" rx="2.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+<text x="970" y="117.5" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11" font-weight="700" fill="#111827">柔和防风控 + P0 补丁：多社轮转 · 日配额闸门</text>
+<rect x="28" y="148" width="1124" height="90" rx="3" fill="#FAFAFA" stroke="#94A3B8" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="40" y="166" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">阶段 0 · 全局清洗、多源补 DOI 与馆藏前置分桶（只查不载）</text>
+<text x="1140" y="166" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">推荐 AGY（代理态）· 原目录严格只读</text>
+<rect x="44" y="175" width="240" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
+<text x="55" y="195" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#111827">1. 混合去重与自动清单</text>
+<text x="55" y="213.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.6" font-weight="400" fill="#475569">跨目录去重 · 自动生成 manifest</text>
+<line x1="284" y1="200" x2="310" y2="200" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
+<rect x="312" y="175" width="256" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
+<text x="323" y="195" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#111827">2. 清洗与多源补 DOI</text>
+<text x="323" y="213.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.6" font-weight="400" fill="#475569">保留 SICI · PMID 优先多源反查</text>
+<line x1="568" y1="200" x2="594" y2="200" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
+<rect x="596" y="175" width="256" height="50" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
+<text x="607" y="195" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#111827">3. 纯 HTTP OA 嗅探</text>
+<text x="607" y="213.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.6" font-weight="400" fill="#475569">多源重试 · 输出嗅探健康度统计</text>
+<line x1="852" y1="200" x2="878" y2="200" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
+<rect x="880" y="175" width="256" height="50" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="891" y="195" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#1E3A5F">4. 馆藏前置分桶建队</text>
+<text x="891" y="213.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.6" font-weight="400" fill="#475569">单社未订现刊跳过 B2 直转 B_AGG</text>
+<line x1="450" y1="238" x2="450" y2="260" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
+<rect x="28" y="262" width="1124" height="102" rx="3" fill="#F8FAFC" stroke="#1E3A5F" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="40" y="280" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">阶段 A · 代理态批量削峰（开代理 · 关校园 VPN）</text>
+<text x="1140" y="280" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">推荐 AGY / Codex · 桶内锁死单通道，严禁跨桶溢出</text>
+<rect x="44" y="290" width="254" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="55" y="310" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#1E3A5F">A1 · 开放获取（OA / MDPI）</text>
+<text x="55" y="328.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">异构 OA 并发 + EuropePMC 直链</text>
+<text x="55" y="344.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">MDPI 单独串行防限流</text>
+<line x1="298" y1="321" x2="324" y2="321" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
+<rect x="326" y="290" width="254" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="337" y="310" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#1E3A5F">A2 · ≤2022 历史灰源</text>
+<text x="337" y="328.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">严限旧文（2023+ 禁入）</text>
+<text x="337" y="344.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">镜像自动熔断 + LibGen 补位</text>
+<line x1="580" y1="321" x2="606" y2="321" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
+<rect x="608" y="290" width="254" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="619" y="310" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#1E3A5F">A3 · 无 DOI 公开链</text>
+<text x="619" y="328.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">公开网抓取 LinkOut / 仓储</text>
+<text x="619" y="344.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">有题名未命中转 B_AGG 不误杀</text>
+<line x1="862" y1="321" x2="892" y2="321" stroke="#1E3A5F" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#a-navy)"/>
+<rect x="894" y="290" width="242" height="62" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
+<text x="905" y="310" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="12.0" font-weight="700" fill="#111827">自动封箱与单向路由</text>
+<text x="905" y="328.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">失败项按桶攒入阶段 B</text>
+<text x="905" y="344.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="400" fill="#475569">自动生成阶段 B 交接单</text>
+<line x1="28" y1="386" x2="1152" y2="386" stroke="#475569" stroke-width="1.0" stroke-dasharray="4,3"/>
+<rect x="180" y="374" width="820" height="24" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.0"/>
+<text x="590" y="390" text-anchor="middle" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.7" font-weight="700" fill="#111827">全程唯一一次切网：彻底退出 Clash / TUN → 真·校园内网直连 或 客户端 VPN（粘贴交接单切至 DSH / 无 TUN Codex）</text>
+<line x1="450" y1="364" x2="450" y2="374" stroke="#1F2937" stroke-width="1.1" marker-end="url(#a-ink)"/>
+<line x1="450" y1="398" x2="450" y2="412" stroke="#0F4C5C" stroke-width="1.3" marker-end="url(#a-teal)"/>
+<rect x="28" y="414" width="1124" height="122" rx="3" fill="#F4F8F7" stroke="#0F4C5C" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="40" y="432" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#0F4C5C">阶段 B · 校园网态柔和收割与人机协同（200–300 篇/天柔和防风控）</text>
+<text x="1140" y="432" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">推荐直连 DSH + Ego-Browser（或无 TUN Codex）</text>
+<rect x="44" y="442" width="150" height="80" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
+<text x="55" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#0F4C5C">0. 分流与验权</text>
+<text x="55" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">真内网 / 分流识别</text>
+<text x="55" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">实测付费正文页数</text>
+<text x="55" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">防校外假阳性</text>
+<line x1="194" y1="482" x2="210" y2="482" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-teal)"/>
+<rect x="212" y="442" width="174" height="80" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
+<text x="223" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#0F4C5C">B1 · Elsevier API</text>
+<text x="223" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">柔和串行直拉正文</text>
+<text x="223" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">前 3 篇失败熔断</text>
+<text x="223" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">无权项转 CARSI</text>
+<line x1="386" y1="482" x2="402" y2="482" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-teal)"/>
+<rect x="404" y="442" width="192" height="80" rx="2.5" fill="#FFFFFF" stroke="#0F4C5C" stroke-width="1.1"/>
+<text x="415" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#0F4C5C">B2 · 校网多社轮转</text>
+<text x="415" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">2 篇探针闸门止损</text>
+<text x="415" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">机构识别终态红线</text>
+<text x="415" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">自动跳过未订现刊</text>
+<line x1="596" y1="482" x2="612" y2="482" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-teal)"/>
+<rect x="614" y="442" width="216" height="80" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="625" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#1E3A5F">Ego-Browser 人机协同</text>
+<text x="625" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">承接 B_AGG 聚合库 + B3 CARSI</text>
+<text x="625" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">精确刊表切分派单 · 遇登录暂停</text>
+<text x="625" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">验真回流 + 中文验收单</text>
+<line x1="830" y1="482" x2="846" y2="482" stroke="#0F4C5C" stroke-width="1.25" marker-end="url(#a-teal)"/>
+<rect x="848" y="442" width="152" height="80" rx="2.5" fill="#FFFFFF" stroke="#475569" stroke-width="1.1"/>
+<text x="859" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#111827">B4 · WebVPN 兜底</text>
+<text x="859" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">多社轮转柔和节流</text>
+<text x="859" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">Cookie 前置校验</text>
+<text x="859" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">限流自动冷却续跑</text>
+<line x1="1000" y1="482" x2="1018" y2="482" stroke="#991B1B" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#a-mut)"/>
+<rect x="1020" y="442" width="116" height="80" rx="2.5" fill="#FFFFFF" stroke="#991B1B" stroke-width="1.1" stroke-dasharray="4,3"/>
+<text x="1031" y="462" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.4" font-weight="700" fill="#7F1D1D">终态拦截</text>
+<text x="1031" y="480.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">确认无订阅</text>
+<text x="1031" y="496.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">聚合库未收录</text>
+<text x="1031" y="513.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.2" font-weight="400" fill="#475569">绝不重复撞墙</text>
+<line x1="590" y1="536" x2="590" y2="562" stroke="#1E3A5F" stroke-width="1.25" marker-end="url(#a-navy)"/>
+<text x="600" y="553" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.4" font-weight="700" fill="#1E3A5F">自动生成阶段 C 交接单（任意端离线接力）</text>
+<rect x="28" y="564" width="1124" height="102" rx="3" fill="#FAFAFA" stroke="#475569" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="40" y="582" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">阶段 C · 纯本地离线质检、多目录 4 件套回写与四等式验收</text>
+<text x="1140" y="582" text-anchor="end" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.5" font-weight="400" fill="#64748B">AGY / DSH / Codex 均可离线执行 · 严禁修改原始目录</text>
+<rect x="44" y="591" width="336" height="62" rx="2.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>
+<text x="55" y="611" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">1. PDF 身份核验（PyMuPDF）</text>
+<text x="55" y="629.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">核对 DOI 与正文题名 · 剔除试读页与错配</text>
+<text x="55" y="645.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">下载封面页顺延核对 · 扫描件元数据兜底</text>
+<line x1="380" y1="622" x2="404" y2="622" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
+<rect x="406" y="591" width="376" height="62" rx="2.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>
+<text x="417" y="611" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#111827">2. 独立目录 4 件套回写</text>
+<text x="417" y="629.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">自动读取 manifest · 跨目录重复 DOI 自动复用</text>
+<text x="417" y="645.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">输出：正文 PDF / 更新 Excel / 无损缺件 .bib / 日志</text>
+<line x1="782" y1="622" x2="806" y2="622" stroke="#1F2937" stroke-width="1.25" marker-end="url(#a-ink)"/>
+<rect x="808" y="591" width="328" height="62" rx="2.5" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.1"/>
+<text x="819" y="611" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="11.5" font-weight="700" fill="#1E3A5F">3. 四等式自动化双口径对账</text>
+<text x="819" y="629.0" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">独立复验实盘 PDF、Excel 历史行与 .bib 顺序</text>
+<text x="819" y="645.5" text-anchor="start" font-family='"Source Han Sans SC", "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif' font-size="10.3" font-weight="400" fill="#475569">全部 PASS 后输出总对账表 final_reconciliation.csv</text>
 </svg>
