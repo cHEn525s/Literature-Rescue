@@ -30,13 +30,13 @@
 
 ---
 
-### 图 2 · `Literature-Rescue` 新插件技术路线（馆藏分桶 · 双态一次切网 · 跨 Agent 闭环）
+### 图 2 · `Literature-Rescue` (`v1.1.0`) 工作流与操作模式（馆藏分桶 · 双态一次切网 · 跨 Agent 闭环）
 
-`Literature-Rescue` 将 `scansci-pdf` 作为底层能力库复用并打入 P0 补丁，在其外层构建**「Agent 指挥官 + Python 批跑工人 + 全局状态账本 + DAG 单向流转 + 离线双口径对账」**编排引擎，全流程最多切换 **1 次网络**：
+`Literature-Rescue` 将 `scansci-pdf` 作为底层能力库复用并打入 P0 补丁，在其外层构建**「Agent 指挥官 + Python 批跑工人 + 全局状态账本 + DAG 单向流转 + 离线双口径对账」**编排引擎，全流程最多切换 **1 次网络**（已弃用 WebVPN 与硬性篇数配额）：
 
-![Literature-Rescue 新插件技术路线](assets/arch_literature_rescue.png)
+![Literature-Rescue v1.1.0 工作流与操作模式](assets/fig_lr_v1.1_workflow.png)
 
-> 矢量原图：[assets/arch_literature_rescue.svg](assets/arch_literature_rescue.svg)
+> 矢量原图：[assets/fig_lr_v1.1_workflow.svg](assets/fig_lr_v1.1_workflow.svg)（历史 v1.0 架构图保留于 [assets/arch_literature_rescue.png](assets/arch_literature_rescue.png)）
 
 ---
 
@@ -44,7 +44,7 @@
 
 ```text
 Literature-Rescue/
-├── assets/                                 # 技术路线架构对比图（PNG 高清图 + SVG 矢量原图）
+├── assets/                                 # 工作流与技术路线图（PNG 高清图 + SVG 矢量原图）
 ├── package.json                            # DSH 原生 Cordis 插件包清单（包名 literature-rescue）
 ├── index.js                                # DSH 插件入口（自动注册 3 个 Skills 并注入脚本根目录路径）
 ├── cordis.patch.yml                        # DSH Cordis 装配补丁
