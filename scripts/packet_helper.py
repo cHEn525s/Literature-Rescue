@@ -109,8 +109,8 @@ def build_export_brief(
     ep = (preset.get("pacing") or {}).get("ego_browser_packet") or {}
     dmin = ep.get("delay_min_sec", 10)
     dmax = ep.get("delay_max_sec", 22)
-    ch_cap = ep.get("max_per_channel_per_day", 50)
-    daily_cap = (preset.get("pacing") or {}).get("daily_institutional_cap", 250)
+    breather_n = ep.get("breather_every", 18)
+    breather_sec = ep.get("breather_sec", 180)
     nav_url = (preset.get("library_portals") or {}).get("navigation_url", "")
 
     lines: list[str] = []
@@ -145,7 +145,7 @@ def build_export_brief(
 {nav_line}
 执行规则（按渠道逐个推进 + 柔和防风控）：
 - 先按渠道各选 1–2 条做真实全文探针，下载 PDF 并核对文章身份。
-- 某渠道探针成功后，低频串行继续该渠道剩余条目（单篇间隔 {dmin}–{dmax}s，单渠道当日上限 {ch_cap} 篇，全机构当日上限 {daily_cap} 篇）。
+- 某渠道探针成功后，低频串行继续该渠道剩余条目（单篇间隔 {dmin}–{dmax}s，每 {breather_n} 篇休眠 {breather_sec}s）。
 - 若两条探针均因权限或通道问题失败，立即暂停该渠道并记录页面真实证据，切换下一渠道。
 - 遇到登录页、限流、风控或人机验证时，保留 `ego-browser` 当前标签页并立即暂停通知我手动完成（严禁自动绕过验证码），我完成后回复你再继续。
 
@@ -279,7 +279,7 @@ def match_holdings_records(
         if not doi or cur_b == "B_AGG" or r.get("skip_b2_direct"):
             matched[default_agg].append(r)
             continue
-        if cur_b == "B3" or (cur_b == "CF_PENDING" and pfx in carsi_pfx):
+        if cur_b == "B3" or (cur_b == "BROWSER_PENDING" and pfx in carsi_pfx):
             matched[f"CARSI ({r.get('publisher') or pfx})"].append(r)
             continue
         h = evaluate_holding(r, preset)
@@ -510,7 +510,7 @@ def main() -> None:
     p_mh = sub.add_parser("match-holdings", help="Match pending records against `library_portals` and optional CSV/JSON journal list.")
     p_mh.add_argument("--preset", required=True, help="Local preset JSON containing `library_portals`")
     p_mh.add_argument("--state-dir", default="", help="Workspace _state/ dir (reads pending non-rescued records)")
-    p_mh.add_argument("--buckets", default="", help="Optional comma-separated buckets filter (e.g. B_AGG,A3,B3,CF_PENDING)")
+    p_mh.add_argument("--buckets", default="", help="Optional comma-separated buckets filter (e.g. B_AGG,A3,B3,BROWSER_PENDING)")
     p_mh.add_argument("--journal-list", action="append", default=[], help="Optional local CSV/JSON journal holdings table(s)")
     p_mh.add_argument("--export-dir", default="", help="Optional output dir to export per-channel sub-.bib files")
     p_mh.add_argument("--bib", action="append", default=[], help="Or one or more .bib paths")

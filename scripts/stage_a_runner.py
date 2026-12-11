@@ -471,8 +471,7 @@ def write_handoff_to_stage_b(work_dir: Path, state_dir: Path, kit_root: Path, pr
 | `B2` 待抓（校园网直连 / 分流路由） | {by_b['B2']} |
 | `B_AGG` 待抓（聚合库 / EBSCO / 无 DOI 题名检索，已跳过单社未订直连） | {by_b['B_AGG']} |
 | `B3` 待抓（CARSI 补位） | {by_b['B3']} |
-| `B4` 待抓（WebVPN 兜底） | {by_b['B4']} |
-| `CF_PENDING`（可见浏览器人机协同） | {by_b['CF_PENDING']} |
+| `BROWSER_PENDING`（可见浏览器人机协同） | {by_b['BROWSER_PENDING']} |
 | `A3` 待复核（`deferred`，未误杀） | {by_b['A3']} |
 | 已终态归档（`TERM:*`） | {sum(v for k, v in by_b.items() if k.startswith('TERM:'))} |
 
@@ -486,12 +485,11 @@ def write_handoff_to_stage_b(work_dir: Path, state_dir: Path, kit_root: Path, pr
 |---|---:|
 {top_agg}
 
-## 2. 阶段 B 网络接入三选一（全流程仅切这一次网）
-- **场景 1（真·校园内网 · 图书馆/实验室/教学楼，最推荐）**：**彻底关闭 Clash/代理，且不要打开 EasyConnect** → 直接在校园内网用 DSH 或无 TUN Codex 跑 `probe_network.py`（预期 `FULL_CAMPUS`），主力走 `B1` + `B2` 多社轮转直连（几乎无需碰 WebVPN）。
-- **场景 2（宿舍 Wi-Fi + EasyConnect · 切 DSH 推荐）**：彻底退出 Clash/代理 → 连接校园客户端 VPN（EasyConnect）→ 在直连 **DSH** 中粘贴下方启动口令。
-- **场景 3（宿舍 Wi-Fi + EasyConnect · 留 Codex 备选）**：仅关闭代理 **TUN 模式**（保留普通系统代理）→ 连接校园客户端 VPN → 在 **Codex / 本地终端** 中继续。
+## 2. 阶段 B 网络接入二选一（全流程仅切这一次网）
+- **场景 1（真·校园内网 · 图书馆/实验室/教学楼，最推荐）**：**彻底关闭 Clash/代理，且不要打开 EasyConnect** → 直接在校园内网用 DSH 或无 TUN Codex 跑 `probe_network.py`（预期 `FULL_CAMPUS`），主力走 `B1` + `B2` 多社轮转直连。
+- **场景 2（校外 / 宿舍 + EasyConnect）**：彻底退出 Clash/代理 → 连接 EasyConnect → 在直连 **DSH** 中粘贴下方启动口令（备选：仅关闭 Clash **TUN 模式**，保留普通系统代理，在 **Codex / 本地终端** 中继续）。
 
-> **柔和防风控默认档位（200–300 篇/天）**：所有机构渠道脚本默认启用**多出版商轮转交错 + 单社最小冷却（35–55s）+ 三重配额闸门**（全机构每日 `250` 篇、单社每日 `45` 篇、单轮 `60` 篇，OA/灰源不计入），达标自动优雅停损，次日原账本断点续跑。
+> **柔和轮转与冷却节流**：所有机构渠道脚本默认启用**多出版商轮转交错 + 随机抖动间隔 + 单社最小冷却 + 批次小憩（breather）**（无硬性日/轮次篇数上限），遇 `429/503` 或突发 `403` 自动挂起 `deferred` 并保留断点续跑。
 
 ## 3. 阶段 B 开跑前 10 秒体检命令
 ```powershell
@@ -506,7 +504,7 @@ def write_handoff_to_stage_b(work_dir: Path, state_dir: Path, kit_root: Path, pr
 1. 先运行 probe_network.py 确认 FULL_CAMPUS 还是 SPLIT_TUNNEL_ELSEVIER_ONLY；
 2. 用 scripts/elsevier_b1_runner.py 跑完 B1（Elsevier API）；
 3. B_AGG（单社未订现刊 + 无 DOI 候选）与 A3(deferred) 优先用 scripts/packet_helper.py 匹配馆藏并交给 ego-browser 走 EBSCO/NSTL/原文传递，绝不撞单社直连；
-4. 若为 SPLIT_TUNNEL_ELSEVIER_ONLY，B1 跑完后直接推进 B3 CARSI / B4 WebVPN / ego-browser 派单，完成后用 ingest-packet 回流主账本；若为 FULL_CAMPUS，按 B2(多社轮转直连，严守机构识别硬红线) -> B3 -> B4 -> ego-browser 推进（仅无 ego-browser 时再用 interactive_browser_runner.py）。
+4. 若为 SPLIT_TUNNEL_ELSEVIER_ONLY，B1 跑完后直接推进 B3 CARSI / BROWSER_PENDING（ego-browser 派单），完成后用 ingest-packet 回流主账本；若为 FULL_CAMPUS，按 B2（scripts/campus_runner.py 多社轮转直连，严守机构识别硬红线）-> B3 / BROWSER_PENDING（ego-browser）推进（仅无 ego-browser 时再用 interactive_browser_runner.py）。
 工作目录：{work_dir}
 状态账本：{state_dir}
 Python 解释器：{py_exe}

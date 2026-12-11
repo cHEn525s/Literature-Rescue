@@ -20,7 +20,7 @@ from typing import Any
 
 from common import load_preset, norm_doi
 
-INSTITUTIONAL_BUCKETS = frozenset({"B1", "B2", "B3", "B4", "B_AGG", "CF_PENDING"})
+INSTITUTIONAL_BUCKETS = frozenset({"B1", "B2", "B3", "B_AGG", "BROWSER_PENDING"})
 
 TERMINAL_STAGES = frozenset({
     "no_online_pdf_found", "no_pdf_html_only", "no_doi_pmid_no_online_pdf",
@@ -210,21 +210,25 @@ def next_bucket_for_failure(
         if fail_stage == "institution_no_subscription":
             return "B2", True
         if fail_stage == "campus_not_recognized":
-            return ("B3" if pfx in carsi_pfx else "B4"), False
+            return ("B3" if pfx in carsi_pfx else "BROWSER_PENDING"), False
         if fail_stage in ("site_403_cloudflare", "cloudflare_stop_loss_skipped", "site_403_or_challenge"):
-            return ("B3" if pfx in carsi_pfx else "CF_PENDING"), False
-        return ("B3" if pfx in carsi_pfx else "B4"), False
+            return ("B3" if pfx in carsi_pfx else "BROWSER_PENDING"), False
+        return ("B3" if pfx in carsi_pfx else "BROWSER_PENDING"), False
     if cur_bucket == "B3":
         if fail_stage == "institution_no_subscription":
             return "B3", True
-        if fail_stage in ("site_403_cloudflare", "cloudflare_stop_loss_skipped", "site_403_or_challenge"):
-            return "CF_PENDING", False
-        return "B4", False
+        if fail_stage in ("carsi_session_error", "rate_limited", "timeout"):
+            return "B3", False
+        return "BROWSER_PENDING", False
+    if cur_bucket == "BROWSER_PENDING":
+        if fail_stage in ("rate_limited", "timeout", "session_expired"):
+            return "BROWSER_PENDING", False
+        return "BROWSER_PENDING", True
     if cur_bucket == "B_AGG":
         if fail_stage in ("rate_limited", "timeout", "session_expired"):
             return "B_AGG", False
         return "B_AGG", True
-    return cur_bucket, (fail_stage != "webvpn_rate_limited")
+    return cur_bucket, True
 
 class Ledger:
     def __init__(self, state_dir: str | Path):

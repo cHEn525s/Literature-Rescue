@@ -1,6 +1,6 @@
 {
   "name": "literature-rescue",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Cross-channel academic literature bucketing, dual-state institutional batch retrieval, PyMuPDF verification, and multi-folder reconciliation kit.",
   "author": {
     "name": "cHEn525s",

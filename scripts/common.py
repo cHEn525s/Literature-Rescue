@@ -40,11 +40,11 @@ FAIL_TAXONOMY: dict[str, tuple[str, str]] = {
     "verify_rejected": ("候选 PDF 不符", "未识别"),
     "verify_placeholder": ("候选 PDF 不符", "未识别"),
     "doi_not_found_404": ("题录未定位", "未识别"),
-    "campus_not_recognized": ("校园网身份未识别（待转 CARSI/WebVPN）", "会话/网络"),
+    "campus_not_recognized": ("校园网身份未识别（待转 CARSI/浏览器核验）", "会话/网络"),
     "a3_unconfirmed_pdf_availability": ("无 DOI 文献访问受限待复核", "会话/网络"),
     "a3_public_miss_needs_aggregator": ("无 DOI 公开网未命中（转聚合库）", "未识别"),
     "aggregator_miss": ("机构无订阅", "订阅/付费"),
-    "deferred_wave5c_part2": ("长尾出版商暂缓（WebVPN 冷却停损）", "会话/网络"),
+    "deferred_wave5c_part2": ("长尾出版商暂缓（历史冷却停损）", "会话/网络"),
 }
 
 def norm_doi(doi: Any) -> str:

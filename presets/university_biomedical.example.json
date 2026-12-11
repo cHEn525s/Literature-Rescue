@@ -5,19 +5,6 @@
   "network": {
     "client_vpn_host": "svpn.example.edu.cn",
     "client_vpn_note": "部分高校客户端 VPN（如 EasyConnect / aTrust）采用应用层域名分流（LSP/WFP）：彻底关闭 Clash/TUN 后，白名单学术数据库（含 Elsevier API）自动走校园网出口，同时 DSH 等直连 Agent 不绕路。",
-    "webvpn_base_url": "https://webvpn.example.edu.cn",
-    "webvpn_aes_key": "wrdvpnisthebest!",
-    "webvpn_aes_iv": "wrdvpnisthebest!",
-    "webvpn_ticket_cookie_prefix": "wengine_vpn_ticket",
-    "webvpn_rate_limit_markers": [
-      "limited.png",
-      "没有权限访问该资源"
-    ],
-    "webvpn_delay_min_sec": 15.0,
-    "webvpn_delay_max_sec": 28.0,
-    "webvpn_batch_breather_every": 15,
-    "webvpn_batch_breather_sec": 300,
-    "webvpn_cooldown_check_sec": 1800,
     "tun_direct_domains": [
       "example.edu.cn",
       "carsi.edu.cn",
@@ -25,10 +12,7 @@
     ]
   },
   "pacing": {
-    "profile": "gentle_250_per_day",
-    "daily_institutional_cap": 250,
-    "max_per_publisher_per_day": 45,
-    "max_per_run": 60,
+    "profile": "gentle_round_robin_cooldown",
     "b1_elsevier": {
       "workers": 1,
       "delay_min_sec": 4.0,
@@ -50,14 +34,6 @@
       "breather_every": 15,
       "breather_sec": 300
     },
-    "b4_webvpn": {
-      "delay_min_sec": 15.0,
-      "delay_max_sec": 28.0,
-      "min_host_interval_sec": 55.0,
-      "breather_every": 15,
-      "breather_sec": 300,
-      "cooldown_sec": 1800
-    },
     "interactive_browser": {
       "delay_min_sec": 12.0,
       "delay_max_sec": 25.0,
@@ -69,7 +45,6 @@
       "mode": "channel_sequential",
       "delay_min_sec": 10.0,
       "delay_max_sec": 22.0,
-      "max_per_channel_per_day": 50,
       "breather_every": 18,
       "breather_sec": 180
     }
@@ -164,8 +139,8 @@
       "10.1016": { "publisher": "Elsevier", "preferred_bucket": "B1", "note": "校园网/客户端VPN下优先走 Elsevier Retrieval API (1-2s/篇)" },
       "10.3390": { "publisher": "MDPI", "preferred_bucket": "A1", "note": "直连 mdpi-res.com CDN，串行 0.4s 间隔防限流" },
       "10.1089": { "publisher": "MaryAnnLiebert", "preferred_bucket": "B2", "fast_host": "sage.cnpereading.com", "note": "国内实测优先走 sage.cnpereading.com 命中率极高" },
-      "10.1148": { "publisher": "RSNA", "preferred_bucket": "B2", "note": "校园网直连或 WebVPN 命中率高" },
-      "10.1200": { "publisher": "ASCO_JCO", "preferred_bucket": "B2", "note": "校园网直连或 WebVPN 命中率高" },
+      "10.1148": { "publisher": "RSNA", "preferred_bucket": "B2", "note": "校园网或 EasyConnect 直连命中率高" },
+      "10.1200": { "publisher": "ASCO_JCO", "preferred_bucket": "B2", "note": "校园网或 EasyConnect 直连命中率高" },
       "10.1002": { "publisher": "Wiley", "preferred_bucket": "B2", "carsi_key": "wiley", "note": "注意前置修复截断 SICI DOI (;2-x)" },
       "10.1111": { "publisher": "Wiley", "preferred_bucket": "B2", "carsi_key": "wiley" },
       "10.1093": { "publisher": "Oxford", "preferred_bucket": "B2", "note": "含 Oxford Academic / 内分泌等子刊" },

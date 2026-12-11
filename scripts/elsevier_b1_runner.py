@@ -70,9 +70,6 @@ def run_b1(args: argparse.Namespace, fetch_fn=None) -> dict[str, Any]:
     preset = load_preset(args.preset) if getattr(args, "preset", "") and Path(args.preset).is_file() else {}
     pacing = preset.get("pacing") or {}
     b1p = pacing.get("b1_elsevier") or {}
-    daily_cap = int(args.daily_cap if args.daily_cap is not None else pacing.get("daily_institutional_cap", 250))
-    pub_cap = int(args.max_per_publisher_day if args.max_per_publisher_day is not None else pacing.get("max_per_publisher_per_day", 45))
-    run_cap = int(args.max_per_run if args.max_per_run is not None else pacing.get("max_per_run", 60))
     dmin = float(args.delay_min if args.delay_min is not None else (args.delay if args.delay is not None else b1p.get("delay_min_sec", 4.0)))
     dmax = float(args.delay_max if args.delay_max is not None else (args.delay if args.delay is not None else b1p.get("delay_max_sec", 8.0)))
     if dmax < dmin:
@@ -81,17 +78,13 @@ def run_b1(args: argparse.Namespace, fetch_fn=None) -> dict[str, Any]:
     breather_sec = int(args.breather_sec if args.breather_sec is not None else b1p.get("breather_sec", 150))
 
     led = Ledger(args.state_dir)
-    full_queue = [r for r in led.next_queue("B1") if r["uid"] == r.get("canonical_uid", r["uid"])]
+    queue = [r for r in led.next_queue("B1") if r["uid"] == r.get("canonical_uid", r["uid"])]
     usage = led.today_institutional_usage()
-    rem_daily = max(0, daily_cap - usage["total_rescued"])
-    rem_pub = max(0, pub_cap - usage["by_publisher"].get("Elsevier", 0))
-    budget = min(run_cap, rem_daily, rem_pub)
-    queue = full_queue[:budget]
     if args.dry_run:
         return {
-            "dry_run": True, "bucket": "B1", "pending": len(full_queue),
-            "budget_this_run": len(queue), "today_usage": usage,
-            "limits": {"daily_cap": daily_cap, "max_per_publisher_day": pub_cap, "max_per_run": run_cap},
+            "dry_run": True, "bucket": "B1", "pending": len(queue),
+            "today_usage": usage,
+            "pacing": {"delay_min": dmin, "delay_max": dmax, "breather_every": breather_n, "breather_sec": breather_sec},
         }
 
     from scansci_pdf.config import load_config
@@ -175,8 +168,7 @@ def run_b1(args: argparse.Namespace, fetch_fn=None) -> dict[str, Any]:
 
     routed = {} if (args.no_route or preflight_tripped) else led.route_failures("B1", preset)
     return {
-        "bucket": "B1", "processed": done_n, "remaining_pending": max(0, len(full_queue) - done_n),
-        "quota_stopped": (not preflight_tripped) and len(full_queue) > len(queue),
+        "bucket": "B1", "processed": done_n, "remaining_pending": max(0, len(queue) - done_n),
         "preflight_tripped": preflight_tripped,
         "counts": dict(counts), "routed": routed,
     }
@@ -186,20 +178,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Stage B1 Elsevier Retrieval API gentle batch runner (10.1016/*).")
     ap.add_argument("--state-dir", required=True, help="Workspace _state/ directory")
     ap.add_argument("--staging-dir", required=True, help="Staging directory for B1 PDFs (e.g. <work>/_staging/B1)")
-    ap.add_argument("--preset", default="", help="Optional preset JSON for gentle pacing & quota caps")
+    ap.add_argument("--preset", default="", help="Optional preset JSON for pacing")
     ap.add_argument("--workers", type=int, default=None, help="Concurrency 1-2 (default: 1 serial)")
     ap.add_argument("--delay", type=float, default=None, help="Legacy fixed pacing seconds (overrides delay-min/max if set)")
     ap.add_argument("--delay-min", type=float, default=None, help="Min pacing seconds (default: 4.0)")
     ap.add_argument("--delay-max", type=float, default=None, help="Max pacing seconds (default: 8.0)")
     ap.add_argument("--breather-every", type=int, default=None, help="Rest after N papers (default: 30)")
     ap.add_argument("--breather-sec", type=int, default=None, help="Breather pause seconds (default: 150)")
-    ap.add_argument("--daily-cap", type=int, default=None, help="Daily institutional cap across B1-B4/CF (default: 250)")
-    ap.add_argument("--max-per-publisher-day", type=int, default=None, help="Daily cap per publisher (default: 45)")
-    ap.add_argument("--max-per-run", type=int, default=None, help="Max papers per session run (default: 60)")
     ap.add_argument("--strict-first-page", action="store_true", help="Enforce strict first-page DOI/title verification")
     ap.add_argument("--preflight-fail-limit", type=int, default=3, help="Stop fast if first N papers fail with 0 success (0=off)")
     ap.add_argument("--no-route", action="store_true", help="Skip ledger.route_failures('B1') after run")
-    ap.add_argument("--dry-run", action="store_true", help="Report B1 pending & quota budget without calling API")
+    ap.add_argument("--dry-run", action="store_true", help="Report B1 pending queue and pacing without calling API")
     print(json.dumps(run_b1(ap.parse_args()), ensure_ascii=False, indent=2))
 
 

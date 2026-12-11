@@ -42,7 +42,7 @@ description: >
   - `B1`：非 OA 且 `10.1016/`（Elsevier API 极速桶）
   - `B2`：非 OA 且本校有订购/待确认的直连出版商
   - `B_AGG`：非 OA 且本地预设明确标为「单社现刊未订/超回溯年/非订购子刊」——跳过 B2 单社直连，直转聚合库（EBSCO/NSTL/原文传递），**绝不提前标终态**
-  - `B3`：CARSI 平台补位（优先从 preset 读取）；`B4`：WebVPN 精简兜底
+  - `B3`：CARSI 平台补位（优先从 preset 读取）；`BROWSER_PENDING`：浏览器人机协同兜底（承接非 CARSI 的 403/CF、HTTP 未识别机构及不支持 CARSI 条目）
 
 ### 4. DAG 跨桶动态出队（零手动拼表）
 - 使用 `scripts/ledger.py` 管理全局状态（`triage_master.json` + `rescued_registry.jsonl` + `attempt_log.jsonl`）。
